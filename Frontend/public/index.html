@@ -1,0 +1,2419 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tubes SBD — High-Volume MySQL &amp; Reliability Workbench</title>
+  <!-- Load Inter & JetBrains Mono Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Chart.js for Reports & Stress Test Telemetry -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- Load Lucide Icons -->
+  <script src="https://unpkg.com/lucide@0.395.0/dist/umd/lucide.min.js"></script>
+
+  <script>
+    // Configure Tailwind CSS with custom design tokens and fonts
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              925: '#0b1120',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Custom scrollbar & subtle visual polish */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.55);
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .animate-pulse-dot {
+      animation: pulseDot 2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+  <!-- App Shell Container -->
+  <div class="min-h-screen flex flex-col lg:flex-row">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-xs hidden lg:hidden"></div>
+
+    <!-- Left Sidebar Navigation -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-72 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transition-transform duration-200 -translate-x-full lg:translate-x-0">
+      <!-- Brand Header -->
+      <div class="h-16 px-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
+            <i data-lucide="database" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="text-sm font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5">
+              <span>Tubes SBD</span>
+              <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20">MySQL 8</span>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">KampusMart Commerce DB</p>
+          </div>
+        </div>
+        <button onclick="toggleMobileSidebar(false)" class="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Tutup menu">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Navigation Sections -->
+      <div class="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+        <!-- Core Workbench -->
+        <div>
+          <div class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            Operasional &amp; Data (Tahap 3)
+          </div>
+          <nav class="space-y-1" id="nav-core">
+            <button data-tab="overview" onclick="switchTab('overview')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-left">
+              <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+              <span>Overview &amp; Metrik</span>
+            </button>
+            <button data-tab="explorer" onclick="switchTab('explorer')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-left">
+              <i data-lucide="table-2" class="w-4 h-4 shrink-0"></i>
+              <span class="flex-1">Data Explorer &amp; CRUD</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">1.0M</span>
+            </button>
+            <button data-tab="checkout" onclick="switchTab('checkout')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-left">
+              <i data-lucide="shopping-bag" class="w-4 h-4 shrink-0"></i>
+              <span>Simulasi Transaksi ACID</span>
+            </button>
+            <button data-tab="reports" onclick="switchTab('reports')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-left">
+              <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
+              <span>Laporan &amp; Agregasi</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- Reliability, Stress Test & Security -->
+        <div>
+          <div class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            Reliabilitas &amp; Uji (Tahap 3–6)
+          </div>
+          <nav class="space-y-1" id="nav-reliability">
+            <button data-tab="architecture" onclick="switchTab('architecture')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-left">
+              <i data-lucide="git-fork" class="w-4 h-4 shrink-0"></i>
+              <span>Arsitektur &amp; ERD</span>
+            </button>
+            <button data-tab="stresstest" onclick="switchTab('stresstest')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-left">
+              <i data-lucide="gauge" class="w-4 h-4 shrink-0"></i>
+              <span>Stress Test (JMeter)</span>
+            </button>
+            <button data-tab="backup" onclick="switchTab('backup')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-left">
+              <i data-lucide="hard-drive-download" class="w-4 h-4 shrink-0"></i>
+              <span>Backup &amp; PITR Recovery</span>
+            </button>
+            <button data-tab="security" onclick="switchTab('security')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-left">
+              <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+              <span>Keamanan (RBAC &amp; SQLi)</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+
+      <!-- Active Session & Role Footer -->
+      <div class="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-925">
+        <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Koneksi Aplikasi (Non-Root)</span>
+            <span class="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse-dot"></span>
+              InnoDB
+            </span>
+          </div>
+          <div id="sidebar-db-user" class="text-xs font-mono font-semibold text-slate-800 dark:text-slate-200 truncate">
+            app_admin@localhost:3306
+          </div>
+          <div id="sidebar-role-desc" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+            Akses penuh CRUD, Audit Log, &amp; Decrypt sensitif
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Bar -->
+      <header class="sticky top-0 z-20 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Buka menu">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div class="min-w-0">
+            <h1 id="topbar-title" class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white truncate">
+              Overview &amp; Metrik Database
+            </h1>
+            <p id="topbar-subtitle" class="hidden sm:block text-xs text-slate-500 dark:text-slate-400 truncate">
+              Studi Kasus: KampusMart — Sistem Transaksi &amp; Log 1.000.000+ Baris (MySQL 8.x InnoDB)
+            </p>
+          </div>
+        </div>
+
+        <!-- Right Controls: Role Switcher, PII Mask Toggle, Theme Toggle -->
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <!-- Role Switcher -->
+          <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200 dark:border-slate-700/80">
+            <i data-lucide="user-check" class="w-3.5 h-3.5 text-indigo-500 ml-1.5 hidden sm:block"></i>
+            <label for="role-select" class="sr-only">Pilih Role Pengguna</label>
+            <select id="role-select" onchange="changeRole(this.value)" class="bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-100 pr-2 py-1 rounded-lg focus:outline-none cursor-pointer">
+              <option value="admin">Role: Admin</option>
+              <option value="operator">Role: Operator</option>
+              <option value="manager">Role: Manager</option>
+            </select>
+          </div>
+
+          <!-- Sensitive PII Mask/Decrypt Quick Toggle -->
+          <button id="pii-toggle-btn" onclick="togglePiiDecryption()" title="Toggle Dekripsi Kolom Sensitif (NIK &amp; No. HP)" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 text-slate-700 dark:text-slate-200 transition-colors">
+            <i id="pii-icon" data-lucide="eye-off" class="w-3.5 h-3.5 text-amber-500"></i>
+            <span id="pii-label" class="hidden md:inline">PII Masked</span>
+          </button>
+
+          <!-- Theme Toggle -->
+          <button onclick="toggleTheme()" title="Ganti Tema Terang / Gelap" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 text-slate-700 dark:text-slate-200 transition-colors" aria-label="Ganti Tema">
+            <i id="theme-icon" data-lucide="sun" class="w-4 h-4 text-amber-400"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Session & RBAC Banner Strip -->
+      <div class="bg-indigo-500/5 dark:bg-indigo-500/10 border-b border-indigo-500/15 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="session-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-semibold bg-indigo-600 text-white">
+            <i data-lucide="shield" class="w-3 h-3"></i>
+            <span>ADMIN SESSION</span>
+          </span>
+          <span id="session-permissions" class="text-slate-600 dark:text-slate-300">
+            Hak aktif: <code class="font-mono text-[11px] bg-slate-200/70 dark:bg-slate-800 px-1.5 py-0.5 rounded">SELECT, INSERT, UPDATE, DELETE, AES_DECRYPT</code>
+          </span>
+        </div>
+        <div class="flex items-center gap-3 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+          <span>RPO: <strong>&le; 5 mnt</strong></span>
+          <span>&bull;</span>
+          <span>RTO: <strong>&le; 15 mnt</strong></span>
+          <span>&bull;</span>
+          <span>p95 Target: <strong>&lt; 2.0s</strong></span>
+        </div>
+      </div>
+
+      <!-- Toast / Notification Banner (Non-blocking UI alert replacement) -->
+      <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+      <!-- Dynamic Tab Views -->
+      <main class="flex-1 p-4 sm:p-6 space-y-6 max-w-[1440px] w-full mx-auto">
+
+        <!-- ===================================================================== -->
+        <!-- TAB 1: OVERVIEW & METRICS (Tahap 1, 2, 3)                             -->
+        <!-- ===================================================================== -->
+        <section id="view-overview" class="tab-view space-y-6">
+          <!-- KPI Summary Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <!-- Card 1: 1M Row Table -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Tabel Besar (Logs)</span>
+                <div class="p-2 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                  <i data-lucide="layers" class="w-4 h-4"></i>
+                </div>
+              </div>
+              <div id="kpi-logs-count" class="mt-3 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                1,000,000
+              </div>
+              <div class="mt-2 flex items-center justify-between text-xs">
+                <span class="text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
+                  <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Memenuhi syarat &ge; 1Jt
+                </span>
+                <span class="font-mono text-slate-400">transaction_logs</span>
+              </div>
+            </div>
+
+            <!-- Card 2: Master & Transaction Tables -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Master &amp; Orders</span>
+                <div class="p-2 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
+                  <i data-lucide="database-zap" class="w-4 h-4"></i>
+                </div>
+              </div>
+              <div class="mt-3 flex items-baseline gap-2">
+                <span id="kpi-master-total" class="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">14,500</span>
+                <span class="text-xs text-slate-500 dark:text-slate-400">baris aktif</span>
+              </div>
+              <div class="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-mono">
+                <span>customers: <strong id="kpi-cust-count" class="text-slate-700 dark:text-slate-200">4,500</strong></span>
+                <span>products: <strong id="kpi-prod-count" class="text-slate-700 dark:text-slate-200">3,200</strong></span>
+                <span>orders: <strong id="kpi-ord-count" class="text-slate-700 dark:text-slate-200">6,800</strong></span>
+              </div>
+            </div>
+
+            <!-- Card 3: Storage Footprint (data_length + index_length) -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Ukuran MySQL (InnoDB)</span>
+                <div class="p-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                  <i data-lucide="hard-drive" class="w-4 h-4"></i>
+                </div>
+              </div>
+              <div class="mt-3 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                348.6 <span class="text-base font-normal text-slate-500">MB</span>
+              </div>
+              <div class="mt-2 flex items-center justify-between text-xs font-mono text-slate-500 dark:text-slate-400">
+                <span>data_length: <strong class="text-slate-700 dark:text-slate-200">231.4 MB</strong></span>
+                <span>index_length: <strong class="text-slate-700 dark:text-slate-200">117.2 MB</strong></span>
+              </div>
+            </div>
+
+            <!-- Card 4: Reliability & Load SLA -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">SLA Stress &amp; Recovery</span>
+                <div class="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <i data-lucide="activity" class="w-4 h-4"></i>
+                </div>
+              </div>
+              <div class="mt-3 flex items-center gap-2">
+                <span class="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">100</span>
+                <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
+                  Threads Pass (&lt;2s)
+                </span>
+              </div>
+              <div class="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span>RPO: <strong>0–3 mnt</strong> &bull; RTO: <strong>6.4 mnt</strong></span>
+                <span class="font-mono">binlog=ROW</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Table Inventory & Tahap 1-6 Progress Matrix -->
+          <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            <!-- information_schema.TABLES Snapshot -->
+            <div class="xl:col-span-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-bold text-slate-900 dark:text-white">Ringkasan Tabel (`information_schema.TABLES`)</h2>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Generator: Python + Faker &amp; Bulk Insert (Waktu generate 1M baris: 14.8 detik)</p>
+                </div>
+                <span class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  DB: kampusmart_sbd
+                </span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-925 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <th class="py-3 px-4">Tabel</th>
+                      <th class="py-3 px-4">Tipe</th>
+                      <th class="py-3 px-4 text-right">TABLE_ROWS</th>
+                      <th class="py-3 px-4 text-right">data_length</th>
+                      <th class="py-3 px-4 text-right">index_length</th>
+                      <th class="py-3 px-4">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="overview-tables-body" class="divide-y divide-slate-200 dark:divide-slate-800 font-mono text-xs">
+                    <!-- Populated via JS -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Capstone Checklist (Tahap 1 - 6) -->
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white mb-1">Kesiapan Tahapan Tugas Besar</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Klik tahap untuk melompat ke modul simulasi terkait.</p>
+                <div class="space-y-2.5 text-xs">
+                  <button onclick="switchTab('architecture')" class="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-indigo-500/10 border border-slate-200/70 dark:border-slate-700/60 transition-colors text-left">
+                    <span class="font-medium text-slate-800 dark:text-slate-200">1. Desain Database, ERD &amp; schema.sql</span>
+                    <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 font-mono text-[10px]">READY</span>
+                  </button>
+                  <button onclick="switchTab('explorer')" class="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-indigo-500/10 border border-slate-200/70 dark:border-slate-700/60 transition-colors text-left">
+                    <span class="font-medium text-slate-800 dark:text-slate-200">2. Generator Data 1.000.000+ Baris</span>
+                    <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 font-mono text-[10px]">1,000,000</span>
+                  </button>
+                  <button onclick="switchTab('checkout')" class="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-indigo-500/10 border border-slate-200/70 dark:border-slate-700/60 transition-colors text-left">
+                    <span class="font-medium text-slate-800 dark:text-slate-200">3. App CRUD, Transaksi ACID &amp; Laporan</span>
+                    <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 font-mono text-[10px]">READY</span>
+                  </button>
+                  <button onclick="switchTab('stresstest')" class="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-indigo-500/10 border border-slate-200/70 dark:border-slate-700/60 transition-colors text-left">
+                    <span class="font-medium text-slate-800 dark:text-slate-200">4. Stress Test Apache JMeter (10–200 T)</span>
+                    <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 font-mono text-[10px]">TESTED</span>
+                  </button>
+                  <button onclick="switchTab('backup')" class="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-indigo-500/10 border border-slate-200/70 dark:border-slate-700/60 transition-colors text-left">
+                    <span class="font-medium text-slate-800 dark:text-slate-200">5. Backup 3-2-1 &amp; PITR (mysqlbinlog)</span>
+                    <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 font-mono text-[10px]">VERIFIED</span>
+                  </button>
+                  <button onclick="switchTab('security')" class="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-indigo-500/10 border border-slate-200/70 dark:border-slate-700/60 transition-colors text-left">
+                    <span class="font-medium text-slate-800 dark:text-slate-200">6. RBAC, AES/Hash, SQLi &amp; Audit Log</span>
+                    <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 font-mono text-[10px]">HARDENED</span>
+                  </button>
+                </div>
+              </div>
+              <div class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
+                <span>Komitmen Kelompok: 3–4 Anggota</span>
+                <span class="font-mono text-indigo-500">Git + Docker</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 2: DATA EXPLORER & CRUD (Tahap 2 & Tahap 3)                       -->
+        <!-- ===================================================================== -->
+        <section id="view-explorer" class="tab-view hidden space-y-6">
+          <!-- Sub-tab Selector for Tables -->
+          <div class="flex flex-wrap items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="selectExplorerTable('transaction_logs')" id="subtab-transaction_logs" class="subtab-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2">
+                <i data-lucide="scroll-text" class="w-3.5 h-3.5"></i>
+                <span>transaction_logs</span>
+                <span class="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-mono text-[10px]">1,000,000 rows</span>
+              </button>
+              <button onclick="selectExplorerTable('customers')" id="subtab-customers" class="subtab-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2">
+                <i data-lucide="users" class="w-3.5 h-3.5"></i>
+                <span>customers (Master)</span>
+              </button>
+              <button onclick="selectExplorerTable('products')" id="subtab-products" class="subtab-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2">
+                <i data-lucide="package" class="w-3.5 h-3.5"></i>
+                <span>products (Master)</span>
+              </button>
+              <button onclick="selectExplorerTable('orders')" id="subtab-orders" class="subtab-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2">
+                <i data-lucide="receipt" class="w-3.5 h-3.5"></i>
+                <span>orders (Transaksi)</span>
+              </button>
+            </div>
+
+            <button id="btn-open-create-modal" onclick="openCrudModal('create')" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs transition-colors">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Tambah Data Baru</span>
+            </button>
+          </div>
+
+          <!-- Search, Filter & Query Preview Bar -->
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+              <div class="md:col-span-5 relative">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input id="explorer-search" type="text" oninput="handleExplorerFilterChange()" placeholder="Cari ID, kode ref, nama pelanggan, produk, atau status..." class="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+              </div>
+              <div class="md:col-span-3">
+                <select id="explorer-status-filter" onchange="handleExplorerFilterChange()" class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                  <option value="ALL">Semua Kategori / Status</option>
+                  <option value="COMPLETED">COMPLETED / SETTLED</option>
+                  <option value="PENDING">PENDING / QUEUED</option>
+                  <option value="FAILED">FAILED / ROLLBACK</option>
+                </select>
+              </div>
+              <div class="md:col-span-2">
+                <select id="explorer-page-size" onchange="handleExplorerFilterChange()" class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                  <option value="10">10 baris / hal</option>
+                  <option value="25">25 baris / hal</option>
+                  <option value="50">50 baris / hal</option>
+                </select>
+              </div>
+              <div class="md:col-span-2 flex items-center justify-end">
+                <span id="explorer-execution-time" class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-1.5 rounded-xl">
+                  Index Seek: 3.4 ms
+                </span>
+              </div>
+            </div>
+
+            <!-- Live Paginated SQL Preview -->
+            <div class="rounded-xl bg-slate-925 text-slate-200 p-3 font-mono text-[11px] overflow-x-auto border border-slate-800 flex items-center justify-between gap-3">
+              <code id="explorer-sql-preview" class="whitespace-nowrap text-cyan-300">
+                SELECT * FROM transaction_logs ORDER BY id DESC LIMIT 10 OFFSET 0;
+              </code>
+              <span class="shrink-0 text-[10px] text-slate-400">Paginasi aman (tanpa memuat 1M baris)</span>
+            </div>
+          </div>
+
+          <!-- Dynamic Data Table -->
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead id="explorer-thead" class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-925 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <!-- Populated dynamically -->
+                </thead>
+                <tbody id="explorer-tbody" class="divide-y divide-slate-200 dark:divide-slate-800">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Pagination Footer -->
+            <div class="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-925 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div id="explorer-pagination-info" class="text-slate-500 dark:text-slate-400 font-mono">
+                Menampilkan baris 1–10 dari 1,000,000
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="btn-prev-page" onclick="changeExplorerPage(-1)" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 font-medium">
+                  Prev
+                </button>
+                <span id="explorer-page-badge" class="px-3 py-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 font-mono font-semibold">
+                  Hal 1 / 100,000
+                </span>
+                <button id="btn-next-page" onclick="changeExplorerPage(1)" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 font-medium">
+                  Next
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 3: MULTI-TABLE TRANSACTION SIMULATOR (Tahap 3 Feature #4)          -->
+        <!-- ===================================================================== -->
+        <section id="view-checkout" class="tab-view hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left: Order Form -->
+            <div class="lg:col-span-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-base font-bold text-slate-900 dark:text-white">Simulasi Checkout Multi-Tabel</h2>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Mengubah <code class="font-mono">orders</code>, <code class="font-mono">products.stock</code>, &amp; <code class="font-mono">transaction_logs</code> secara atomik.</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-mono text-[11px]">InnoDB ACID</span>
+              </div>
+
+              <div class="space-y-3 text-xs">
+                <div>
+                  <label for="checkout-customer" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Pelanggan (`customers`)</label>
+                  <select id="checkout-customer" onchange="updateCheckoutPreview()" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100">
+                    <!-- Populated via JS -->
+                  </select>
+                </div>
+
+                <div>
+                  <label for="checkout-product" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Produk (`products`)</label>
+                  <select id="checkout-product" onchange="updateCheckoutPreview()" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100">
+                    <!-- Populated via JS -->
+                  </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label for="checkout-qty" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Jumlah (Qty)</label>
+                    <input id="checkout-qty" type="number" min="1" max="500" value="2" oninput="updateCheckoutPreview()" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono" />
+                  </div>
+                  <div>
+                    <label for="checkout-sim-mode" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Skenario Eksekusi</label>
+                    <select id="checkout-sim-mode" onchange="updateCheckoutPreview()" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100">
+                      <option value="COMMIT">Normal (COMMIT)</option>
+                      <option value="FORCE_OVERSTOCK">Uji Stok Kurang (ROLLBACK)</option>
+                      <option value="FORCE_DEADLOCK_SIM">Simulasi Error Tengah (ROLLBACK)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Live Calculation Box -->
+                <div id="checkout-calc-box" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                  <!-- Populated via JS -->
+                </div>
+
+                <div class="pt-2 flex flex-wrap gap-2">
+                  <button onclick="executeCheckoutTransaction()" class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center justify-center gap-2 transition-colors">
+                    <i data-lucide="play" class="w-4 h-4"></i>
+                    <span>Jalankan Transaksi</span>
+                  </button>
+                  <button onclick="resetCheckoutTrace()" class="py-2.5 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium">
+                    Reset Log
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Step-by-Step Atomic Execution Trace -->
+            <div class="lg:col-span-7 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between space-y-4">
+              <div>
+                <div class="flex items-center justify-between mb-3">
+                  <div>
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white">Jejak Eksekusi Atomik (`START TRANSACTION` &rarr; `COMMIT` / `ROLLBACK`)</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Membuktikan konsistensi stok tidak negatif dan sinkronisasi log transaksi.</p>
+                  </div>
+                  <span id="tx-status-pill" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                    IDLE
+                  </span>
+                </div>
+
+                <div id="tx-steps-container" class="space-y-2.5 text-xs font-mono">
+                  <div class="p-4 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-sans text-center">
+                    Klik <strong>Jalankan Transaksi</strong> di panel kiri untuk melihat langkah <code class="font-mono">BEGIN</code>, lock baris <code class="font-mono">FOR UPDATE</code>, update stok, insert order, insert log, dan <code class="font-mono">COMMIT</code> atau <code class="font-mono">ROLLBACK</code>.
+                  </div>
+                </div>
+              </div>
+
+              <!-- SQL Transaction Template -->
+              <div class="rounded-xl bg-slate-925 text-slate-200 p-3.5 font-mono text-[11px] border border-slate-800 overflow-x-auto">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-1.5">Pola SQL Transaksi di Backend</div>
+                <pre class="leading-relaxed text-emerald-300">START TRANSACTION;
+SELECT stock FROM products WHERE id = ? FOR UPDATE;
+UPDATE products SET stock = stock - ? WHERE id = ? AND stock &gt;= ?;
+INSERT INTO orders (order_code, customer_id, total_amount, status) VALUES (?, ?, ?, 'COMPLETED');
+INSERT INTO transaction_logs (ref_code, customer_id, amount, status) VALUES (?, ?, ?, 'COMPLETED');
+COMMIT;</pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 4: REPORTS & AGGREGATION (Tahap 3 Feature #5)                     -->
+        <!-- ===================================================================== -->
+        <section id="view-reports" class="tab-view hidden space-y-6">
+          <!-- Filter Bar -->
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900 dark:text-white">Laporan Agregasi Bulanan &amp; Top 10</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Agregasi volume transaksi, pendapatan, dan peringkat teratas dari dataset KampusMart.</p>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <label for="report-period" class="text-slate-500 dark:text-slate-400">Periode:</label>
+              <select id="report-period" onchange="refreshReportsChart()" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium">
+                <option value="2026-H2">Semester 2 (Jul–Des 2026)</option>
+                <option value="2026-FULL">Tahun Penuh (Jan–Des 2026)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Charts Grid -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-1">Volume Transaksi &amp; Pendapatan per Bulan</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">GROUP BY DATE_FORMAT(created_at, '%Y-%m')</p>
+              <div class="h-64">
+                <canvas id="monthlyChartCanvas"></canvas>
+              </div>
+            </div>
+
+            <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-1">Top 10 Produk Terlaris (Agregasi Penjualan)</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">SUM(qty) &amp; SUM(subtotal) ORDER BY total_terjual DESC LIMIT 10</p>
+              <div class="h-64">
+                <canvas id="topProductsChartCanvas"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Top 10 Table -->
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white">Tabel Ringkasan Top 10 Produk</h3>
+              <span class="text-xs font-mono text-slate-500">LIMIT 10</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-925 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th class="py-3 px-4">Rank</th>
+                    <th class="py-3 px-4">Produk</th>
+                    <th class="py-3 px-4">Kategori</th>
+                    <th class="py-3 px-4 text-right">Unit Terjual</th>
+                    <th class="py-3 px-4 text-right">Total Pendapatan</th>
+                  </tr>
+                </thead>
+                <tbody id="top10-table-body" class="divide-y divide-slate-200 dark:divide-slate-800 font-mono">
+                  <!-- Populated via JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 5: ARCHITECTURE & ERD (Tahap 1 & Tahap 3)                         -->
+        <!-- ===================================================================== -->
+        <section id="view-architecture" class="tab-view hidden space-y-6">
+          <!-- System Architecture Diagram (SVG) -->
+          <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 class="text-base font-bold text-slate-900 dark:text-white">Diagram Arsitektur Sistem &amp; Lokasi Backup (3-2-1)</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Alur request Frontend &rarr; Backend (Pool Koneksi) &rarr; MySQL 8.x InnoDB, Binary Log, &amp; Penyimpanan Backup.</p>
+              </div>
+              <span class="text-xs font-mono px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-600 dark:text-cyan-300">docker-compose up</span>
+            </div>
+
+            <div class="w-full overflow-x-auto rounded-xl bg-slate-50 dark:bg-slate-925 border border-slate-200 dark:border-slate-800 p-4">
+              <svg viewBox="0 0 960 280" class="w-full min-w-[720px] h-auto select-none">
+                <!-- Definitions for arrows -->
+                <defs>
+                  <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#6366f1" />
+                  </marker>
+                  <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981" />
+                  </marker>
+                </defs>
+
+                <!-- Node 1: Frontend -->
+                <rect x="24" y="65" width="175" height="110" rx="14" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
+                <text x="111" y="95" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="700">Frontend Web UI</text>
+                <text x="111" y="115" text-anchor="middle" fill="#94a3b8" font-size="11">HTML/JS + Tailwind</text>
+                <text x="111" y="135" text-anchor="middle" fill="#818cf8" font-size="10" font-family="monospace">Port :8080 (Browser)</text>
+                <text x="111" y="155" text-anchor="middle" fill="#64748b" font-size="10">Role &amp; Paginated View</text>
+
+                <!-- Arrow 1 -> 2 -->
+                <line x1="199" y1="120" x2="266" y2="120" stroke="#6366f1" stroke-width="2" marker-end="url(#arrow)" />
+                <text x="232" y="110" text-anchor="middle" fill="#818cf8" font-size="10" font-family="monospace">REST/JSON</text>
+
+                <!-- Node 2: Backend API -->
+                <rect x="272" y="55" width="205" height="130" rx="14" fill="#1e293b" stroke="#6366f1" stroke-width="1.5" />
+                <text x="374" y="84" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">Backend API Service</text>
+                <text x="374" y="104" text-anchor="middle" fill="#cbd5e1" font-size="11">Node.js / Express / FastAPI</text>
+                <text x="374" y="124" text-anchor="middle" fill="#a5b4fc" font-size="10" font-family="monospace">Pool: max=25 conn</text>
+                <text x="374" y="143" text-anchor="middle" fill="#94a3b8" font-size="10">Prepared Stmt + RBAC + Zod</text>
+                <text x="374" y="163" text-anchor="middle" fill="#fbbf24" font-size="10" font-family="monospace">AES_KEY via ENV</text>
+
+                <!-- Arrow 2 -> 3 -->
+                <line x1="477" y1="120" x2="544" y2="120" stroke="#6366f1" stroke-width="2" marker-end="url(#arrow)" />
+                <text x="510" y="110" text-anchor="middle" fill="#818cf8" font-size="10" font-family="monospace">SQL (Non-Root)</text>
+
+                <!-- Node 3: MySQL 8.x -->
+                <rect x="550" y="45" width="205" height="150" rx="14" fill="#0f172a" stroke="#10b981" stroke-width="2" />
+                <text x="652" y="74" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">MySQL 8.x (InnoDB)</text>
+                <text x="652" y="94" text-anchor="middle" fill="#34d399" font-size="11" font-family="monospace">Buffer Pool: 2GB</text>
+                <text x="652" y="114" text-anchor="middle" fill="#cbd5e1" font-size="10">1M+ transaction_logs + Master</text>
+                <text x="652" y="134" text-anchor="middle" fill="#cbd5e1" font-size="10">RBAC Roles + Audit Trigger</text>
+                <text x="652" y="156" text-anchor="middle" fill="#38bdf8" font-size="10" font-family="monospace">log_bin=ON (ROW format)</text>
+                <text x="652" y="176" text-anchor="middle" fill="#94a3b8" font-size="10">Slow Query Log Aktif</text>
+
+                <!-- Arrow 3 -> 4 (Backup & Binlog) -->
+                <line x1="755" y1="95" x2="800" y2="75" stroke="#10b981" stroke-width="1.8" marker-end="url(#arrow-emerald)" />
+                <line x1="755" y1="150" x2="800" y2="185" stroke="#10b981" stroke-width="1.8" marker-end="url(#arrow-emerald)" />
+
+                <!-- Node 4A: Local / NAS Backup -->
+                <rect x="806" y="25" width="136" height="90" rx="12" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+                <text x="874" y="50" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">Backup Lokal/NAS</text>
+                <text x="874" y="68" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="monospace">mysqldump</text>
+                <text x="874" y="85" text-anchor="middle" fill="#94a3b8" font-size="10">Cron + Rotasi</text>
+                <text x="874" y="102" text-anchor="middle" fill="#34d399" font-size="9">Salinan #1 &amp; #2</text>
+
+                <!-- Node 4B: Offsite Object Storage -->
+                <rect x="806" y="150" width="136" height="95" rx="12" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+                <text x="874" y="175" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">Offsite / Cloud</text>
+                <text x="874" y="193" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="monospace">binlog + dump</text>
+                <text x="874" y="211" text-anchor="middle" fill="#94a3b8" font-size="10">Lokasi Terpisah</text>
+                <text x="874" y="229" text-anchor="middle" fill="#38bdf8" font-size="9">Aturan 3-2-1 (#3)</text>
+
+                <!-- JMeter Box Bottom Left -->
+                <rect x="272" y="215" width="205" height="48" rx="10" fill="#1e293b" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="4 3" />
+                <text x="374" y="236" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="700">Apache JMeter (Non-GUI)</text>
+                <text x="374" y="252" text-anchor="middle" fill="#cbd5e1" font-size="10">Load &amp; Stress Test (10–200 Threads)</text>
+                <line x1="374" y1="215" x2="374" y2="185" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow)" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- ERD Entities & schema.sql Preview -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- ERD Cardinality Cards -->
+            <div class="lg:col-span-5 space-y-3">
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white">Entitas &amp; Relasi ERD (Tahap 1)</h3>
+              <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 text-xs">
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                  <div class="font-bold text-indigo-600 dark:text-indigo-400 font-mono">customers (PK: id, UNIQUE: email, VARBINARY: nik_enc)</div>
+                  <p class="text-slate-600 dark:text-slate-300 mt-1">Tabel master pelanggan (&ge; 3,000 baris). Relasi <span class="font-mono font-semibold">1 : N</span> ke <span class="font-mono">orders</span> dan <span class="font-mono">transaction_logs</span>.</p>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                  <div class="font-bold text-cyan-600 dark:text-cyan-400 font-mono">products (PK: id, UNIQUE: sku, CHECK: stock &gt;= 0)</div>
+                  <p class="text-slate-600 dark:text-slate-300 mt-1">Tabel master katalog &amp; stok (&ge; 3,000 baris). Relasi <span class="font-mono font-semibold">1 : N</span> ke <span class="font-mono">order_items</span>.</p>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                  <div class="font-bold text-emerald-600 dark:text-emerald-400 font-mono">orders &amp; order_items (FK &rarr; customers, products)</div>
+                  <p class="text-slate-600 dark:text-slate-300 mt-1">Tabel transaksi pesanan (&ge; 5,000 baris) dengan constraint integritas referensial dan status transaksi.</p>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                  <div class="font-bold text-amber-600 dark:text-amber-400 font-mono">transaction_logs (PK: id, INDEX: idx_status_created)</div>
+                  <p class="text-slate-600 dark:text-slate-300 mt-1">Tabel besar <span class="font-semibold">1,000,000+ baris</span> untuk audit jejak transaksi, pencarian cepat, dan uji beban.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- schema.sql Snippet -->
+            <div class="lg:col-span-7 rounded-2xl bg-slate-925 text-slate-200 border border-slate-800 p-5 flex flex-col">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-mono font-semibold text-indigo-300">schema.sql (MySQL 8.x InnoDB)</span>
+                <button onclick="copySnippet('schema-sql-code')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-slate-200 flex items-center gap-1.5">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  <span>Salin SQL</span>
+                </button>
+              </div>
+              <pre id="schema-sql-code" class="text-[11px] font-mono leading-relaxed overflow-x-auto text-slate-300 flex-1">CREATE DATABASE IF NOT EXISTS kampusmart_sbd CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE kampusmart_sbd;
+
+CREATE TABLE customers (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  full_name VARCHAR(120) NOT NULL,
+  email VARCHAR(160) NOT NULL UNIQUE,
+  nik_enc VARBINARY(256) NOT NULL,
+  phone_enc VARBINARY(256) NOT NULL,
+  tier ENUM('REGULAR','SILVER','GOLD') NOT NULL DEFAULT 'REGULAR',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE products (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  sku VARCHAR(40) NOT NULL UNIQUE,
+  name VARCHAR(150) NOT NULL,
+  category VARCHAR(60) NOT NULL,
+  price DECIMAL(12,2) NOT NULL CHECK (price &gt;= 0),
+  stock INT NOT NULL CHECK (stock &gt;= 0),
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE orders (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  order_code VARCHAR(32) NOT NULL UNIQUE,
+  customer_id BIGINT UNSIGNED NOT NULL,
+  total_amount DECIMAL(14,2) NOT NULL CHECK (total_amount &gt;= 0),
+  status ENUM('PENDING','COMPLETED','FAILED') NOT NULL DEFAULT 'PENDING',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_orders_customer FOREIGN KEY (customer_id) REFERENCES customers(id)
+) ENGINE=InnoDB;
+
+CREATE TABLE transaction_logs (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  ref_code VARCHAR(36) NOT NULL,
+  customer_id BIGINT UNSIGNED NOT NULL,
+  order_id BIGINT UNSIGNED NULL,
+  amount DECIMAL(14,2) NOT NULL,
+  status ENUM('COMPLETED','PENDING','FAILED') NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_txlogs_status_created (status, created_at),
+  INDEX idx_txlogs_customer (customer_id),
+  CONSTRAINT fk_txlogs_customer FOREIGN KEY (customer_id) REFERENCES customers(id)
+) ENGINE=InnoDB;</pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 6: STRESS TEST WITH APACHE JMETER (Tahap 4)                      -->
+        <!-- ===================================================================== -->
+        <section id="view-stresstest" class="tab-view hidden space-y-6">
+          <!-- Top Bar: Profile Selector & Non-GUI Command -->
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900 dark:text-white">Stress Test &amp; Load Test — Apache JMeter</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Komposisi skenario: 70% Baca/Cari (1M rows) &bull; 20% Laporan Agregasi &bull; 10% Transaksi Tulis &bull; Kriteria lulus: <code class="font-mono">p95 &lt; 2000ms</code> &amp; <code class="font-mono">error &lt; 1%</code>.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="setJmeterProfile('LOAD')" id="btn-jm-load" class="px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors">
+                  Load Test (10–50 Threads)
+                </button>
+                <button onclick="setJmeterProfile('STRESS')" id="btn-jm-stress" class="px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors">
+                  Stress Test (10–200 Threads)
+                </button>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-slate-925 text-amber-300 p-3 font-mono text-[11px] border border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <code id="jmeter-cli-cmd">jmeter -n -t rencana_tubes_sbd.jmx -l hasil_stress.jtl -e -o dashboard_stress</code>
+              <span class="text-[10px] text-slate-400">CSV Data Set Config + HTTP Cookie/Token Manager + Response Assertion</span>
+            </div>
+          </div>
+
+          <!-- Chart + Bottleneck Analysis -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-7 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-1">Response Time (p95 &amp; Rata-rata) vs Jumlah Thread</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Batas SLA p95 = 2,000 ms (garis putus-putus merah)</p>
+              <div class="h-64">
+                <canvas id="jmeterChartCanvas"></canvas>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 text-xs">
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white">Analisis Titik Jenuh &amp; Bottleneck</h3>
+              <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                <div class="font-bold text-emerald-700 dark:text-emerald-300">Batas Maksimum Lolos SLA: 100 Threads</div>
+                <p class="text-slate-600 dark:text-slate-300 mt-1">Pada 100 threads, p95 tercatat <strong>1,180 ms</strong> (&lt; 2,000 ms) dan error rate <strong>0.24%</strong> (&lt; 1%).</p>
+              </div>
+              <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                <div class="font-bold text-amber-700 dark:text-amber-300">Titik Jenuh pada 200 Threads</div>
+                <p class="text-slate-600 dark:text-slate-300 mt-1">p95 melonjak ke <strong>3,420 ms</strong> dan error <strong>2.85%</strong> akibat antrean <code class="font-mono">Max_used_connections</code> mencapai batas pool dan <code class="font-mono">Innodb_row_lock_waits</code> pada update stok produk populer.</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                <div class="font-bold text-slate-800 dark:text-slate-200">Usulan Perbaikan</div>
+                <ul class="list-disc list-inside text-slate-600 dark:text-slate-300 mt-1 space-y-1">
+                  <li>Tambah composite index <code class="font-mono">(status, created_at, amount)</code> untuk laporan.</li>
+                  <li>Tingkatkan pool koneksi backend &amp; tuning <code class="font-mono">innodb_buffer_pool_size</code>.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- JMeter & MySQL Telemetry Table -->
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white">Tabel Hasil Tiap Tahap Beban (JMeter + Telemetri MySQL)</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs font-mono">
+                <thead>
+                  <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-925 text-[11px] font-sans font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th class="py-3 px-4">Threads</th>
+                    <th class="py-3 px-4 text-right">Throughput (req/s)</th>
+                    <th class="py-3 px-4 text-right">Avg (ms)</th>
+                    <th class="py-3 px-4 text-right">p95 (ms)</th>
+                    <th class="py-3 px-4 text-right">p99 (ms)</th>
+                    <th class="py-3 px-4 text-right">Error %</th>
+                    <th class="py-3 px-4 text-right">Max_used_conn</th>
+                    <th class="py-3 px-4 text-right">Row_lock_waits</th>
+                    <th class="py-3 px-4 font-sans">Status SLA</th>
+                  </tr>
+                </thead>
+                <tbody id="jmeter-table-body" class="divide-y divide-slate-200 dark:divide-slate-800">
+                  <!-- Populated via JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 7: BACKUP & PITR RECOVERY (Tahap 5)                               -->
+        <!-- ===================================================================== -->
+        <section id="view-backup" class="tab-view hidden space-y-6">
+          <!-- 3-2-1 Schedule & PITR Disaster Simulation -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left: 3-2-1 Backup Schedule Table -->
+            <div class="lg:col-span-7 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+              <div>
+                <h2 class="text-base font-bold text-slate-900 dark:text-white">Jadwal Backup Mingguan (Aturan 3-2-1)</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">3 salinan data, 2 jenis media berbeda (SSD/Disk + Object/NAS), 1 salinan di lokasi terpisah (offsite). Binary log aktif (<code class="font-mono">log_bin=ON</code>, <code class="font-mono">binlog_format=ROW</code>).</p>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-925 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <th class="py-2.5 px-3">Hari / Jam</th>
+                      <th class="py-2.5 px-3">Jenis</th>
+                      <th class="py-2.5 px-3">Mode</th>
+                      <th class="py-2.5 px-3">Lokasi Simpan</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-200 dark:divide-slate-800 font-mono">
+                    <tr>
+                      <td class="py-2.5 px-3">Minggu 01:00 WIB</td>
+                      <td class="py-2.5 px-3 text-indigo-500 font-semibold">Full Dump</td>
+                      <td class="py-2.5 px-3">Hot (--single-transaction)</td>
+                      <td class="py-2.5 px-3">Local NVMe + Offsite S3</td>
+                    </tr>
+                    <tr>
+                      <td class="py-2.5 px-3">Sen–Sab 01:00 WIB</td>
+                      <td class="py-2.5 px-3 text-cyan-500 font-semibold">Incremental Binlog</td>
+                      <td class="py-2.5 px-3">Hot (FLUSH BINARY LOGS)</td>
+                      <td class="py-2.5 px-3">NAS Storage + Offsite S3</td>
+                    </tr>
+                    <tr>
+                      <td class="py-2.5 px-3">Tiap 15 Menit</td>
+                      <td class="py-2.5 px-3 text-emerald-500 font-semibold">Binlog Sync</td>
+                      <td class="py-2.5 px-3">Hot (ROW Stream)</td>
+                      <td class="py-2.5 px-3">Offsite Replica / Bucket</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="rounded-xl bg-slate-925 text-slate-200 p-3.5 font-mono text-[11px] border border-slate-800 space-y-1.5">
+                <div class="text-slate-400"># 1. Full Backup konsisten tanpa lock tabel besar:</div>
+                <div class="text-emerald-300">mysqldump --single-transaction --routines --triggers -u backup_user -p kampusmart_sbd &gt; full_1m.sql</div>
+                <div class="text-slate-400 pt-1"># 2. Point-in-Time Recovery sebelum insiden:</div>
+                <div class="text-cyan-300">mysqlbinlog --stop-datetime="2026-12-14 15:42:10" mysql-bin.000018 | mysql -u root -p kampusmart_sbd</div>
+              </div>
+            </div>
+
+            <!-- Right: Interactive Disaster & PITR Simulator -->
+            <div class="lg:col-span-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between space-y-4">
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-bold text-slate-900 dark:text-white">Simulasi Bencana &amp; PITR</h3>
+                  <span id="pitr-state-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
+                    HEALTHY (1,000,000)
+                  </span>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                  Uji skenario <code class="font-mono">DELETE</code> tanpa <code class="font-mono">WHERE</code> pada <code class="font-mono">transaction_logs</code>, lalu pulihkan menggunakan full backup + <code class="font-mono">mysqlbinlog</code> dan verifikasi <code class="font-mono">CHECKSUM TABLE</code>.
+                </p>
+
+                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 font-mono text-xs space-y-1.5">
+                  <div class="flex justify-between">
+                    <span class="text-slate-500">Baris transaction_logs:</span>
+                    <strong id="pitr-row-count" class="text-slate-900 dark:text-white">1,000,000</strong>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-slate-500">CHECKSUM TABLE:</span>
+                    <strong id="pitr-checksum" class="text-indigo-500">0x8F4A92C1</strong>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-slate-500">Target RTO / Aktual:</span>
+                    <strong id="pitr-rto-actual" class="text-emerald-500">&le; 15m / 6m 24s</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <button onclick="simulateDisasterDelete()" class="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors">
+                  <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                  <span>1. Simulasi Bencana (DELETE Tanpa WHERE)</span>
+                </button>
+                <button onclick="executePitrRecovery()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors">
+                  <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                  <span>2. Jalankan Full Restore + PITR &amp; Checksum</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 8: SECURITY — RBAC, ENCRYPTION, SQL INJECTION & AUDIT (Tahap 6)    -->
+        <!-- ===================================================================== -->
+        <section id="view-security" class="tab-view hidden space-y-6">
+          <!-- SQL Injection Interactive Sandbox -->
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900 dark:text-white">Laboratorium SQL Injection (Vulnerable vs Prepared Statement)</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Buktikan perbedaan konkatenasi string SQL rentan terhadap parameter terikat (<code class="font-mono">Prepared Statement</code>) + validasi input.</p>
+              </div>
+
+              <!-- SQLi Mode Toggle -->
+              <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+                <button id="sqli-mode-vuln" onclick="setSqliMode('VULN')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">
+                  Mode Rentan (String Concat)
+                </button>
+                <button id="sqli-mode-safe" onclick="setSqliMode('SAFE')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">
+                  Mode Aman (Prepared Stmt)
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div class="lg:col-span-5 space-y-3 text-xs">
+                <div>
+                  <label for="sqli-input" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Payload Input (`email` / `customer_code`)</label>
+                  <input id="sqli-input" type="text" value="' OR '1'='1' -- " class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-slate-100" />
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button onclick="setSqliPayload(`' OR '1'='1' -- `)" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-500/15 text-[11px] font-mono">
+                    ' OR '1'='1' --
+                  </button>
+                  <button onclick="setSqliPayload(`' UNION SELECT 1, @@version, user(), 4 -- `)" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-500/15 text-[11px] font-mono">
+                    UNION SELECT @@version
+                  </button>
+                  <button onclick="setSqliPayload(`budi.santoso@kampus.ac.id`)" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500/15 text-[11px] font-mono">
+                    Email Normal
+                  </button>
+                </div>
+                <button onclick="runSqliTest()" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center justify-center gap-2 transition-colors">
+                  <i data-lucide="terminal" class="w-4 h-4"></i>
+                  <span>Uji Eksekusi Query</span>
+                </button>
+              </div>
+
+              <div class="lg:col-span-7 space-y-2.5">
+                <div class="rounded-xl bg-slate-925 text-slate-200 p-3.5 font-mono text-[11px] border border-slate-800">
+                  <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Query Yang Dibentuk Backend</div>
+                  <div id="sqli-query-box" class="text-amber-300 break-all"></div>
+                </div>
+                <div id="sqli-result-box" class="rounded-xl p-3.5 text-xs border">
+                  <!-- Populated via JS -->
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RBAC Matrix + Audit Log -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- RBAC Matrix -->
+            <div class="lg:col-span-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900 dark:text-white">Matriks RBAC &amp; Hak Akses MySQL</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Role <code class="font-mono">role_admin</code>, <code class="font-mono">role_operator</code>, <code class="font-mono">role_manager</code> + <code class="font-mono">WITH GRANT OPTION</code> &amp; View.</p>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase text-slate-500">
+                      <th class="py-2 pr-3">Objek / Hak</th>
+                      <th class="py-2 px-2 text-center">Admin</th>
+                      <th class="py-2 px-2 text-center">Operator</th>
+                      <th class="py-2 px-2 text-center">Manager</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-200 dark:divide-slate-800 font-mono text-[11px]">
+                    <tr>
+                      <td class="py-2 pr-3">CRUD products &amp; orders</td>
+                      <td class="py-2 px-2 text-center text-emerald-500">GRANT + WGO</td>
+                      <td class="py-2 px-2 text-center text-emerald-500">SELECT/INS/UPD</td>
+                      <td class="py-2 px-2 text-center text-slate-400">SELECT</td>
+                    </tr>
+                    <tr>
+                      <td class="py-2 pr-3">v_customer_safe (View tanpa NIK)</td>
+                      <td class="py-2 px-2 text-center text-emerald-500">SELECT</td>
+                      <td class="py-2 px-2 text-center text-emerald-500">SELECT</td>
+                      <td class="py-2 px-2 text-center text-emerald-500">SELECT</td>
+                    </tr>
+                    <tr>
+                      <td class="py-2 pr-3">Kolom nik_enc / AES_DECRYPT</td>
+                      <td class="py-2 px-2 text-center text-emerald-500">ALLOWED</td>
+                      <td class="py-2 px-2 text-center text-rose-500">DENIED (1142)</td>
+                      <td class="py-2 px-2 text-center text-rose-500">DENIED (1142)</td>
+                    </tr>
+                    <tr>
+                      <td class="py-2 pr-3">DELETE transaction_logs</td>
+                      <td class="py-2 px-2 text-center text-emerald-500">ALLOWED</td>
+                      <td class="py-2 px-2 text-center text-rose-500">DENIED (1142)</td>
+                      <td class="py-2 px-2 text-center text-rose-500">DENIED (1142)</td>
+                    </tr>
+                    <tr>
+                      <td class="py-2 pr-3">audit_trail_logs (Trigger)</td>
+                      <td class="py-2 px-2 text-center text-emerald-500">SELECT</td>
+                      <td class="py-2 px-2 text-center text-slate-400">INSERT (Trigger)</td>
+                      <td class="py-2 px-2 text-center text-emerald-500">SELECT</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="pt-2 flex flex-wrap gap-2">
+                <button onclick="testPermissionCheck('DELETE_LOGS')" class="px-3 py-1.5 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
+                  Uji Hak: DELETE Logs
+                </button>
+                <button onclick="testPermissionCheck('DECRYPT_NIK')" class="px-3 py-1.5 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
+                  Uji Hak: Baca NIK Sensitif
+                </button>
+              </div>
+            </div>
+
+            <!-- Audit Log Table -->
+            <div class="lg:col-span-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900 dark:text-white">Audit Log (`audit_trail_logs`)</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Mencatat perubahan penting (siapa, kapan, apa) &amp; password di-hash <code class="font-mono">argon2id/bcrypt</code>.</p>
+                </div>
+                <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-500">Trigger Active</span>
+              </div>
+
+              <div class="overflow-x-auto max-h-64">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase text-slate-500">
+                      <th class="py-2 pr-2">Waktu</th>
+                      <th class="py-2 px-2">Aktor/Role</th>
+                      <th class="py-2 px-2">Aksi</th>
+                      <th class="py-2 pl-2">Detail</th>
+                    </tr>
+                  </thead>
+                  <tbody id="audit-log-tbody" class="divide-y divide-slate-200 dark:divide-slate-800 font-mono text-[11px]">
+                    <!-- Populated via JS -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: CREATE / EDIT CRUD RECORD                                      -->
+  <!-- ===================================================================== -->
+  <div id="crud-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+        <h3 id="crud-modal-title" class="text-sm font-bold text-slate-900 dark:text-white">Tambah Data</h3>
+        <button onclick="closeCrudModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="crud-form" onsubmit="submitCrudForm(event)" class="space-y-3 text-xs">
+        <div id="crud-fields" class="space-y-3">
+          <!-- Populated dynamically -->
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeCrudModal()" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-medium">
+            Batal
+          </button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">
+            Simpan ke MySQL
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION STATE & INTERACTIVE LOGIC                                 -->
+  <!-- ===================================================================== -->
+  <script>
+    /**
+     * Central application state for the Database Systems Capstone UI.
+     * Simulates MySQL 8.x InnoDB tables, RBAC roles, PII masking,
+     * multi-table transactions, JMeter stress metrics, PITR, and SQLi sandbox.
+     */
+    const appState = {
+      activeTab: 'overview',
+      role: 'admin',
+      piiDecrypted: false,
+      activeExplorerTable: 'transaction_logs',
+      explorerPage: 1,
+      totalMillionRows: 1000000,
+      pitrChecksum: '0x8F4A92C1',
+      pitrDisasterActive: false,
+      jmeterProfile: 'STRESS',
+      sqliMode: 'VULN',
+      crudMode: 'create',
+      crudEditingId: null,
+
+      // Role definitions aligned with Tahap 6 RBAC
+      roles: {
+        admin: {
+          label: 'ADMIN SESSION',
+          dbUser: 'app_admin@localhost:3306',
+          desc: 'Akses penuh CRUD, Audit Log, & Decrypt sensitif',
+          perms: 'SELECT, INSERT, UPDATE, DELETE, AES_DECRYPT, WITH GRANT OPTION',
+          canWrite: true,
+          canDeleteLogs: true,
+          canDecryptPii: true,
+        },
+        operator: {
+          label: 'OPERATOR SESSION',
+          dbUser: 'app_operator@localhost:3306',
+          desc: 'Operasional transaksi & CRUD master/order (tanpa akses NIK/hapus log)',
+          perms: 'SELECT, INSERT, UPDATE pada products/orders, SELECT v_customer_safe',
+          canWrite: true,
+          canDeleteLogs: false,
+          canDecryptPii: false,
+        },
+        manager: {
+          label: 'MANAGER SESSION',
+          dbUser: 'app_manager@localhost:3306',
+          desc: 'Read-only analitik, laporan agregasi & audit log',
+          perms: 'SELECT pada reports, orders, v_customer_safe, audit_trail_logs',
+          canWrite: false,
+          canDeleteLogs: false,
+          canDecryptPii: false,
+        },
+      },
+
+      // Master & Transaction Datasets
+      customers: [
+        { id: 101, name: 'Budi Santoso', email: 'budi.santoso@kampus.ac.id', nik: '3322011904990001', phone: '0812-2890-1122', tier: 'GOLD' },
+        { id: 102, name: 'Siti Rahmawati', email: 'siti.rahma@kampus.ac.id', nik: '3374065508000004', phone: '0856-4102-8831', tier: 'SILVER' },
+        { id: 103, name: 'Andi Pratama', email: 'andi.pratama@kampus.ac.id', nik: '3322101201980009', phone: '0813-9011-5540', tier: 'REGULAR' },
+        { id: 104, name: 'Dewi Kusuma', email: 'dewi.kusuma@kampus.ac.id', nik: '3374114411010002', phone: '0821-3744-9901', tier: 'GOLD' },
+        { id: 105, name: 'Rizky Hidayat', email: 'rizky.h@kampus.ac.id', nik: '3322052307000007', phone: '0896-7120-3319', tier: 'SILVER' },
+      ],
+
+      products: [
+        { id: 201, sku: 'KMP-SSD-512', name: 'NVMe SSD 512GB Gen4', category: 'Elektronik', price: 685000, stock: 84 },
+        { id: 202, sku: 'KMP-BK-SBD', name: 'Buku Basis Data Lanjut (Ed. 4)', category: 'Akademik', price: 145000, stock: 160 },
+        { id: 203, sku: 'KMP-KB-MCH', name: 'Mechanical Keyboard 75%', category: 'Aksesoris', price: 520000, stock: 45 },
+        { id: 204, sku: 'KMP-HUB-USBC', name: 'USB-C Hub 7-in-1 Aluminum', category: 'Aksesoris', price: 235000, stock: 92 },
+        { id: 205, sku: 'KMP-TUM-500', name: 'Tumbler Insulated 500ml', category: 'Merchandise', price: 95000, stock: 210 },
+      ],
+
+      orders: [
+        { id: 5001, code: 'ORD-202612-5001', customerId: 101, total: 1370000, status: 'COMPLETED', date: '2026-12-14 13:18:04' },
+        { id: 5002, code: 'ORD-202612-5002', customerId: 102, total: 290000, status: 'COMPLETED', date: '2026-12-14 13:42:19' },
+        { id: 5003, code: 'ORD-202612-5003', customerId: 103, total: 520000, status: 'PENDING', date: '2026-12-14 14:05:51' },
+        { id: 5004, code: 'ORD-202612-5004', customerId: 104, total: 470000, status: 'COMPLETED', date: '2026-12-14 14:29:12' },
+        { id: 5005, code: 'ORD-202612-5005', customerId: 105, total: 190000, status: 'FAILED', date: '2026-12-14 15:11:40' },
+      ],
+
+      // Sample rows representing slices of the 1,000,000-row transaction_logs table
+      transactionLogsSample: [
+        { id: 1000000, ref: 'TXLOG-1000000', customerId: 101, amount: 1370000, status: 'COMPLETED', date: '2026-12-14 15:58:10' },
+        { id: 999999, ref: 'TXLOG-0999999', customerId: 102, amount: 290000, status: 'COMPLETED', date: '2026-12-14 15:57:44' },
+        { id: 999998, ref: 'TXLOG-0999998', customerId: 103, amount: 520000, status: 'PENDING', date: '2026-12-14 15:56:19' },
+        { id: 999997, ref: 'TXLOG-0999997', customerId: 104, amount: 470000, status: 'COMPLETED', date: '2026-12-14 15:55:02' },
+        { id: 999996, ref: 'TXLOG-0999996', customerId: 105, amount: 190000, status: 'FAILED', date: '2026-12-14 15:53:38' },
+        { id: 999995, ref: 'TXLOG-0999995', customerId: 101, amount: 685000, status: 'COMPLETED', date: '2026-12-14 15:51:27' },
+        { id: 999994, ref: 'TXLOG-0999994', customerId: 102, amount: 145000, status: 'COMPLETED', date: '2026-12-14 15:49:15' },
+        { id: 999993, ref: 'TXLOG-0999993', customerId: 104, amount: 235000, status: 'COMPLETED', date: '2026-12-14 15:47:09' },
+        { id: 999992, ref: 'TXLOG-0999992', customerId: 103, amount: 95000, status: 'PENDING', date: '2026-12-14 15:45:50' },
+        { id: 999991, ref: 'TXLOG-0999991', customerId: 105, amount: 520000, status: 'COMPLETED', date: '2026-12-14 15:44:11' },
+      ],
+
+      auditLogs: [
+        { time: '15:58:10', actor: 'app_admin', action: 'INSERT', detail: 'TXLOG-1000000 status=COMPLETED (Rp 1.370.000)' },
+        { time: '15:30:00', actor: 'app_operator', action: 'UPDATE', detail: 'products.stock SKU=KMP-SSD-512 (-2 unit)' },
+        { time: '14:12:05', actor: 'root@localhost', action: 'GRANT', detail: 'GRANT SELECT ON v_customer_safe TO role_manager' },
+        { time: '13:05:44', actor: 'app_admin', action: 'DECRYPT', detail: 'AES_DECRYPT(nik_enc) accessed by admin session' },
+      ],
+
+      jmeterResults: {
+        LOAD: [
+          { threads: 10, tps: 48.2, avg: 185, p95: 310, p99: 420, err: 0.00, conn: 10, locks: 1, pass: true },
+          { threads: 25, tps: 104.6, avg: 224, p95: 465, p99: 640, err: 0.00, conn: 18, locks: 4, pass: true },
+          { threads: 50, tps: 178.4, avg: 278, p95: 690, p99: 980, err: 0.08, conn: 25, locks: 12, pass: true },
+        ],
+        STRESS: [
+          { threads: 10, tps: 48.2, avg: 185, p95: 310, p99: 420, err: 0.00, conn: 10, locks: 1, pass: true },
+          { threads: 25, tps: 104.6, avg: 224, p95: 465, p99: 640, err: 0.00, conn: 18, locks: 4, pass: true },
+          { threads: 50, tps: 178.4, avg: 278, p95: 690, p99: 980, err: 0.08, conn: 25, locks: 12, pass: true },
+          { threads: 100, tps: 242.0, avg: 490, p95: 1180, p99: 1790, err: 0.24, conn: 45, locks: 39, pass: true },
+          { threads: 200, tps: 215.5, avg: 1420, p95: 3420, p99: 5190, err: 2.85, conn: 80, locks: 164, pass: false },
+        ],
+      },
+    };
+
+    let monthlyChartInstance = null;
+    let topProductsChartInstance = null;
+    let jmeterChartInstance = null;
+
+    // -----------------------------------------------------------------------
+    // Utility & Formatting Helpers
+    // -----------------------------------------------------------------------
+    function formatRupiah(num) {
+      return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+    }
+
+    function formatNumber(num) {
+      return Number(num || 0).toLocaleString('id-ID');
+    }
+
+    function maskNik(nik) {
+      if (appState.piiDecrypted && appState.roles[appState.role].canDecryptPii) {
+        return nik;
+      }
+      return '3322••••••••0001';
+    }
+
+    function maskPhone(phone) {
+      if (appState.piiDecrypted && appState.roles[appState.role].canDecryptPii) {
+        return phone;
+      }
+      return '0812-••••-1122';
+    }
+
+    function showToast(title, message, variant = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        info: 'bg-white dark:bg-slate-900 border-indigo-500/40 text-slate-900 dark:text-slate-100',
+        success: 'bg-white dark:bg-slate-900 border-emerald-500/50 text-slate-900 dark:text-slate-100',
+        warning: 'bg-white dark:bg-slate-900 border-amber-500/50 text-slate-900 dark:text-slate-100',
+        error: 'bg-white dark:bg-slate-900 border-rose-500/50 text-slate-900 dark:text-slate-100',
+      };
+      const iconMap = {
+        info: 'info',
+        success: 'check-circle',
+        warning: 'alert-triangle',
+        error: 'x-circle',
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto border-l-4 ${colors[variant] || colors.info} border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 shadow-lg transition-all duration-200`;
+      toast.innerHTML = `
+        <div class="flex items-start gap-2.5 text-xs">
+          <i data-lucide="${iconMap[variant] || 'info'}" class="w-4 h-4 shrink-0 mt-0.5 text-indigo-500"></i>
+          <div class="min-w-0 flex-1">
+            <div class="font-bold">${title}</div>
+            <div class="text-slate-600 dark:text-slate-400 mt-0.5">${message}</div>
+          </div>
+        </div>
+      `;
+      container.appendChild(toast);
+      lucide.createIcons({ root: toast });
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 220);
+      }, 3600);
+    }
+
+    function appendAuditLog(action, detail) {
+      const now = new Date();
+      const timeStr = now.toTimeString().split(' ')[0];
+      const actor = appState.roles[appState.role].dbUser.split('@')[0];
+      appState.auditLogs.unshift({ time: timeStr, actor, action, detail });
+      if (appState.auditLogs.length > 20) appState.auditLogs.pop();
+      renderAuditLogs();
+    }
+
+    function copySnippet(elementId) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+      const textArea = document.createElement('textarea');
+      textArea.value = el.innerText;
+      document.body.appendChild(textArea);
+      textArea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Tersalin', 'Cuplikan SQL berhasil disalin ke clipboard.', 'success');
+      } catch (err) {
+        showToast('Gagal Salin', 'Clipboard tidak didukung di konteks ini.', 'warning');
+      }
+      document.body.removeChild(textArea);
+    }
+
+    // -----------------------------------------------------------------------
+    // Navigation, Theme, Role & PII Controls
+    // -----------------------------------------------------------------------
+    const tabMeta = {
+      overview: {
+        title: 'Overview & Metrik Database',
+        subtitle: 'Studi Kasus: KampusMart — Sistem Transaksi & Log 1.000.000+ Baris (MySQL 8.x InnoDB)',
+      },
+      explorer: {
+        title: 'Data Explorer & CRUD',
+        subtitle: 'Pencarian, filter, paginasi tabel 1.000.000 baris & operasi CRUD master/transaksi',
+      },
+      checkout: {
+        title: 'Simulasi Transaksi Multi-Tabel (ACID)',
+        subtitle: 'Eksekusi atomik lintas tabel orders, products (stok), dan transaction_logs',
+      },
+      reports: {
+        title: 'Laporan & Agregasi',
+        subtitle: 'Visualisasi tren bulanan dan Top 10 produk terlaris dari database',
+      },
+      architecture: {
+        title: 'Arsitektur Sistem & ERD',
+        subtitle: 'Diagram arsitektur end-to-end, lokasi backup 3-2-1, kardinalitas ERD & schema.sql',
+      },
+      stresstest: {
+        title: 'Stress Test dengan Apache JMeter',
+        subtitle: 'Profil Load & Stress Test, p95/p99, throughput, dan analisis bottleneck MySQL',
+      },
+      backup: {
+        title: 'Backup & PITR Recovery',
+        subtitle: 'Rencana 3-2-1, mysqldump, binary log (ROW), simulasi bencana & mysqlbinlog',
+      },
+      security: {
+        title: 'Keamanan (RBAC, Enkripsi, SQLi & Audit)',
+        subtitle: 'Matriks hak akses, uji SQL Injection rentan vs prepared statement, dan audit log',
+      },
+    };
+
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
+      document.querySelectorAll('.tab-view').forEach((sec) => {
+        sec.classList.toggle('hidden', sec.id !== `view-${tabName}`);
+      });
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.className = `nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-left ${
+          isActive
+            ? 'bg-indigo-600 text-white shadow-xs'
+            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white'
+        }`;
+      });
+      const meta = tabMeta[tabName] || tabMeta.overview;
+      document.getElementById('topbar-title').innerText = meta.title;
+      document.getElementById('topbar-subtitle').innerText = meta.subtitle;
+
+      if (tabName === 'reports') {
+        refreshReportsChart();
+      } else if (tabName === 'stresstest') {
+        renderJmeterView();
+      }
+      toggleMobileSidebar(false);
+    }
+
+    function toggleMobileSidebar(open) {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sb.classList.remove('-translate-x-full');
+        bd.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        bd.classList.add('hidden');
+      }
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      const icon = document.getElementById('theme-icon');
+      icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+      icon.className = isDark ? 'w-4 h-4 text-amber-400' : 'w-4 h-4 text-slate-700';
+      lucide.createIcons({ root: icon.parentElement });
+      if (appState.activeTab === 'reports') refreshReportsChart();
+      if (appState.activeTab === 'stresstest') renderJmeterView();
+    }
+
+    function changeRole(newRole) {
+      appState.role = newRole;
+      const cfg = appState.roles[newRole];
+      document.getElementById('sidebar-db-user').innerText = cfg.dbUser;
+      document.getElementById('sidebar-role-desc').innerText = cfg.desc;
+      document.getElementById('session-badge').innerHTML = `<i data-lucide="shield" class="w-3 h-3"></i><span>${cfg.label}</span>`;
+      document.getElementById('session-permissions').innerHTML = `Hak aktif: <code class="font-mono text-[11px] bg-slate-200/70 dark:bg-slate-800 px-1.5 py-0.5 rounded">${cfg.perms}</code>`;
+
+      if (!cfg.canDecryptPii) {
+        appState.piiDecrypted = false;
+      }
+      updatePiiButtonUi();
+      renderExplorerTable();
+      lucide.createIcons({ root: document.getElementById('session-badge') });
+      showToast('Role Diperbarui', `Sesi aktif sekarang menggunakan ${cfg.label} (${cfg.dbUser}).`, 'info');
+    }
+
+    function togglePiiDecryption() {
+      const cfg = appState.roles[appState.role];
+      if (!cfg.canDecryptPii) {
+        showToast(
+          'Akses Ditolak (ERROR 1142)',
+          `Role ${cfg.label} tidak memiliki izin AES_DECRYPT / SELECT pada kolom sensitif nik_enc & phone_enc.`,
+          'error'
+        );
+        appendAuditLog('DENIED', `Attempted PII decrypt with role=${appState.role}`);
+        return;
+      }
+      appState.piiDecrypted = !appState.piiDecrypted;
+      updatePiiButtonUi();
+      renderExplorerTable();
+      appendAuditLog(appState.piiDecrypted ? 'DECRYPT' : 'MASK', `Toggled PII visibility (${appState.piiDecrypted ? 'UNMASKED' : 'MASKED'})`);
+    }
+
+    function updatePiiButtonUi() {
+      const icon = document.getElementById('pii-icon');
+      const label = document.getElementById('pii-label');
+      if (appState.piiDecrypted) {
+        icon.setAttribute('data-lucide', 'eye');
+        icon.className = 'w-3.5 h-3.5 text-emerald-500';
+        label.innerText = 'PII Decrypted';
+      } else {
+        icon.setAttribute('data-lucide', 'eye-off');
+        icon.className = 'w-3.5 h-3.5 text-amber-500';
+        label.innerText = 'PII Masked';
+      }
+      lucide.createIcons({ root: document.getElementById('pii-toggle-btn') });
+    }
+
+    // -----------------------------------------------------------------------
+    // Overview Rendering
+    // -----------------------------------------------------------------------
+    function renderOverview() {
+      document.getElementById('kpi-logs-count').innerText = formatNumber(appState.totalMillionRows);
+      const custTotal = 4495 + appState.customers.length;
+      const prodTotal = 3195 + appState.products.length;
+      const ordTotal = 6795 + appState.orders.length;
+
+      document.getElementById('kpi-cust-count').innerText = formatNumber(custTotal);
+      document.getElementById('kpi-prod-count').innerText = formatNumber(prodTotal);
+      document.getElementById('kpi-ord-count').innerText = formatNumber(ordTotal);
+      document.getElementById('kpi-master-total').innerText = formatNumber(custTotal + prodTotal + ordTotal);
+
+      const rows = [
+        { name: 'transaction_logs', type: 'Besar (1Jt+)', count: formatNumber(appState.totalMillionRows), dataLen: '184.2 MB', idxLen: '96.8 MB', target: 'transaction_logs' },
+        { name: 'orders', type: 'Transaksi', count: formatNumber(ordTotal), dataLen: '22.4 MB', idxLen: '8.9 MB', target: 'orders' },
+        { name: 'customers', type: 'Master', count: formatNumber(custTotal), dataLen: '14.1 MB', idxLen: '6.2 MB', target: 'customers' },
+        { name: 'products', type: 'Master', count: formatNumber(prodTotal), dataLen: '10.7 MB', idxLen: '5.3 MB', target: 'products' },
+      ];
+
+      const tbody = document.getElementById('overview-tables-body');
+      tbody.innerHTML = rows
+        .map(
+          (r) => `
+          <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+            <td class="py-3 px-4 font-semibold text-indigo-600 dark:text-indigo-400">${r.name}</td>
+            <td class="py-3 px-4 font-sans"><span class="px-2 py-0.5 rounded-md text-[11px] bg-slate-100 dark:bg-slate-800">${r.type}</span></td>
+            <td class="py-3 px-4 text-right font-semibold">${r.count}</td>
+            <td class="py-3 px-4 text-right text-slate-500 dark:text-slate-400">${r.dataLen}</td>
+            <td class="py-3 px-4 text-right text-slate-500 dark:text-slate-400">${r.idxLen}</td>
+            <td class="py-3 px-4 font-sans">
+              <button onclick="switchTab('explorer'); selectExplorerTable('${r.target}')" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                Buka &rarr;
+              </button>
+            </td>
+          </tr>
+        `
+        )
+        .join('');
+    }
+
+    // -----------------------------------------------------------------------
+    // Data Explorer & CRUD Logic
+    // -----------------------------------------------------------------------
+    function selectExplorerTable(tableName) {
+      appState.activeExplorerTable = tableName;
+      appState.explorerPage = 1;
+      document.querySelectorAll('.subtab-btn').forEach((btn) => {
+        const active = btn.id === `subtab-${tableName}`;
+        btn.className = `subtab-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+          active
+            ? 'bg-indigo-600 text-white shadow-xs'
+            : 'bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/70'
+        }`;
+      });
+      renderExplorerTable();
+    }
+
+    function handleExplorerFilterChange() {
+      appState.explorerPage = 1;
+      renderExplorerTable();
+    }
+
+    function changeExplorerPage(delta) {
+      const pageSize = parseInt(document.getElementById('explorer-page-size').value, 10) || 10;
+      const totalRows = appState.activeExplorerTable === 'transaction_logs' ? appState.totalMillionRows : getCurrentTableData().length;
+      const maxPage = Math.max(1, Math.ceil(totalRows / pageSize));
+      appState.explorerPage = Math.min(maxPage, Math.max(1, appState.explorerPage + delta));
+      renderExplorerTable();
+    }
+
+    function getCurrentTableData() {
+      const search = (document.getElementById('explorer-search')?.value || '').trim().toLowerCase();
+      const statusFilter = document.getElementById('explorer-status-filter')?.value || 'ALL';
+
+      if (appState.activeExplorerTable === 'transaction_logs') {
+        return appState.transactionLogsSample.filter((row) => {
+          const matchStatus = statusFilter === 'ALL' || row.status === statusFilter;
+          const matchSearch =
+            !search ||
+            String(row.id).includes(search) ||
+            row.ref.toLowerCase().includes(search) ||
+            row.status.toLowerCase().includes(search);
+          return matchStatus && matchSearch;
+        });
+      }
+      if (appState.activeExplorerTable === 'customers') {
+        return appState.customers.filter((c) => {
+          const matchStatus = statusFilter === 'ALL' || (statusFilter === 'COMPLETED' && c.tier === 'GOLD') || (statusFilter === 'PENDING' && c.tier === 'SILVER');
+          const matchSearch = !search || c.name.toLowerCase().includes(search) || c.email.toLowerCase().includes(search) || String(c.id).includes(search);
+          return matchStatus && matchSearch;
+        });
+      }
+      if (appState.activeExplorerTable === 'products') {
+        return appState.products.filter((p) => {
+          const matchSearch = !search || p.name.toLowerCase().includes(search) || p.sku.toLowerCase().includes(search) || p.category.toLowerCase().includes(search);
+          return matchSearch;
+        });
+      }
+      return appState.orders.filter((o) => {
+        const matchStatus = statusFilter === 'ALL' || o.status === statusFilter;
+        const matchSearch = !search || o.code.toLowerCase().includes(search) || o.status.toLowerCase().includes(search) || String(o.id).includes(search);
+        return matchStatus && matchSearch;
+      });
+    }
+
+    function renderExplorerTable() {
+      const thead = document.getElementById('explorer-thead');
+      const tbody = document.getElementById('explorer-tbody');
+      const pageSize = parseInt(document.getElementById('explorer-page-size').value, 10) || 10;
+      const search = (document.getElementById('explorer-search').value || '').trim();
+      const statusFilter = document.getElementById('explorer-status-filter').value;
+      const offset = (appState.explorerPage - 1) * pageSize;
+      const canWrite = appState.roles[appState.role].canWrite;
+
+      // Update SQL preview
+      let whereClause = '';
+      if (statusFilter !== 'ALL' && appState.activeExplorerTable === 'transaction_logs') {
+        whereClause = ` WHERE status = '${statusFilter}'`;
+      }
+      document.getElementById('explorer-sql-preview').innerText =
+        `SELECT * FROM ${appState.activeExplorerTable}${whereClause} ORDER BY id DESC LIMIT ${pageSize} OFFSET ${offset};`;
+
+      const filtered = getCurrentTableData();
+      const isMillionTable = appState.activeExplorerTable === 'transaction_logs' && !search && statusFilter === 'ALL';
+      const totalDisplayRows = isMillionTable ? appState.totalMillionRows : filtered.length;
+      const totalPages = Math.max(1, Math.ceil(totalDisplayRows / pageSize));
+      if (appState.explorerPage > totalPages) appState.explorerPage = totalPages;
+
+      const visibleSlice = isMillionTable ? filtered.slice(0, pageSize) : filtered.slice(offset, offset + pageSize);
+
+      if (appState.activeExplorerTable === 'transaction_logs') {
+        thead.innerHTML = `
+          <tr>
+            <th class="py-3 px-4">ID</th>
+            <th class="py-3 px-4">Ref Code</th>
+            <th class="py-3 px-4">Customer ID</th>
+            <th class="py-3 px-4 text-right">Amount</th>
+            <th class="py-3 px-4">Status</th>
+            <th class="py-3 px-4">Timestamp</th>
+            <th class="py-3 px-4 text-right">Aksi</th>
+          </tr>`;
+        tbody.innerHTML = visibleSlice
+          .map(
+            (r) => `
+            <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+              <td class="py-3 px-4 font-mono">${formatNumber(r.id)}</td>
+              <td class="py-3 px-4 font-mono font-semibold text-indigo-600 dark:text-indigo-400">${r.ref}</td>
+              <td class="py-3 px-4 font-mono">#${r.customerId}</td>
+              <td class="py-3 px-4 text-right font-mono font-semibold">${formatRupiah(r.amount)}</td>
+              <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold ${statusBadgeClass(r.status)}">${r.status}</span></td>
+              <td class="py-3 px-4 font-mono text-slate-500">${r.date}</td>
+              <td class="py-3 px-4 text-right space-x-1">
+                <button onclick="deleteRecord('transaction_logs', ${r.id})" class="px-2 py-1 rounded-lg text-[11px] text-rose-600 hover:bg-rose-500/10 font-medium">Hapus</button>
+              </td>
+            </tr>`
+          )
+          .join('');
+      } else if (appState.activeExplorerTable === 'customers') {
+        thead.innerHTML = `
+          <tr>
+            <th class="py-3 px-4">ID</th>
+            <th class="py-3 px-4">Nama</th>
+            <th class="py-3 px-4">Email</th>
+            <th class="py-3 px-4">NIK (AES)</th>
+            <th class="py-3 px-4">No. HP (AES)</th>
+            <th class="py-3 px-4">Tier</th>
+            <th class="py-3 px-4 text-right">Aksi</th>
+          </tr>`;
+        tbody.innerHTML = visibleSlice
+          .map(
+            (c) => `
+            <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+              <td class="py-3 px-4 font-mono">#${c.id}</td>
+              <td class="py-3 px-4 font-semibold">${c.name}</td>
+              <td class="py-3 px-4 font-mono text-slate-500">${c.email}</td>
+              <td class="py-3 px-4 font-mono ${appState.piiDecrypted && appState.roles[appState.role].canDecryptPii ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-amber-600 dark:text-amber-400'}">${maskNik(c.nik)}</td>
+              <td class="py-3 px-4 font-mono">${maskPhone(c.phone)}</td>
+              <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-md text-[10px] font-mono bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">${c.tier}</span></td>
+              <td class="py-3 px-4 text-right space-x-1">
+                <button onclick="openCrudModal('edit', ${c.id})" class="px-2 py-1 rounded-lg text-[11px] text-indigo-600 hover:bg-indigo-500/10 font-medium">Edit</button>
+                <button onclick="deleteRecord('customers', ${c.id})" class="px-2 py-1 rounded-lg text-[11px] text-rose-600 hover:bg-rose-500/10 font-medium">Hapus</button>
+              </td>
+            </tr>`
+          )
+          .join('');
+      } else if (appState.activeExplorerTable === 'products') {
+        thead.innerHTML = `
+          <tr>
+            <th class="py-3 px-4">SKU</th>
+            <th class="py-3 px-4">Nama Produk</th>
+            <th class="py-3 px-4">Kategori</th>
+            <th class="py-3 px-4 text-right">Harga</th>
+            <th class="py-3 px-4 text-right">Stok</th>
+            <th class="py-3 px-4 text-right">Aksi</th>
+          </tr>`;
+        tbody.innerHTML = visibleSlice
+          .map(
+            (p) => `
+            <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+              <td class="py-3 px-4 font-mono font-semibold text-cyan-600 dark:text-cyan-400">${p.sku}</td>
+              <td class="py-3 px-4 font-semibold">${p.name}</td>
+              <td class="py-3 px-4">${p.category}</td>
+              <td class="py-3 px-4 text-right font-mono">${formatRupiah(p.price)}</td>
+              <td class="py-3 px-4 text-right font-mono font-bold ${p.stock < 20 ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}">${p.stock}</td>
+              <td class="py-3 px-4 text-right space-x-1">
+                <button onclick="openCrudModal('edit', ${p.id})" class="px-2 py-1 rounded-lg text-[11px] text-indigo-600 hover:bg-indigo-500/10 font-medium">Edit</button>
+                <button onclick="deleteRecord('products', ${p.id})" class="px-2 py-1 rounded-lg text-[11px] text-rose-600 hover:bg-rose-500/10 font-medium">Hapus</button>
+              </td>
+            </tr>`
+          )
+          .join('');
+      } else {
+        thead.innerHTML = `
+          <tr>
+            <th class="py-3 px-4">Order Code</th>
+            <th class="py-3 px-4">Customer</th>
+            <th class="py-3 px-4 text-right">Total</th>
+            <th class="py-3 px-4">Status</th>
+            <th class="py-3 px-4">Tanggal</th>
+            <th class="py-3 px-4 text-right">Aksi</th>
+          </tr>`;
+        tbody.innerHTML = visibleSlice
+          .map((o) => {
+            const cust = appState.customers.find((c) => c.id === o.customerId);
+            return `
+              <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                <td class="py-3 px-4 font-mono font-semibold text-indigo-600 dark:text-indigo-400">${o.code}</td>
+                <td class="py-3 px-4">${cust ? cust.name : `Customer #${o.customerId}`}</td>
+                <td class="py-3 px-4 text-right font-mono font-semibold">${formatRupiah(o.total)}</td>
+                <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold ${statusBadgeClass(o.status)}">${o.status}</span></td>
+                <td class="py-3 px-4 font-mono text-slate-500">${o.date}</td>
+                <td class="py-3 px-4 text-right space-x-1">
+                  <button onclick="deleteRecord('orders', ${o.id})" class="px-2 py-1 rounded-lg text-[11px] text-rose-600 hover:bg-rose-500/10 font-medium">Hapus</button>
+                </td>
+              </tr>`;
+          })
+          .join('');
+      }
+
+      if (!visibleSlice.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-500">Tidak ada baris yang cocok dengan filter saat ini.</td></tr>`;
+      }
+
+      const startIdx = totalDisplayRows === 0 ? 0 : offset + 1;
+      const endIdx = Math.min(totalDisplayRows, offset + visibleSlice.length);
+      document.getElementById('explorer-pagination-info').innerText =
+        `Menampilkan baris ${formatNumber(startIdx)}–${formatNumber(endIdx)} dari ${formatNumber(totalDisplayRows)} (Role: ${appState.role.toUpperCase()}${!canWrite ? ' - Read Only' : ''})`;
+      document.getElementById('explorer-page-badge').innerText =
+        `Hal ${formatNumber(appState.explorerPage)} / ${formatNumber(totalPages)}`;
+      document.getElementById('btn-prev-page').disabled = appState.explorerPage <= 1;
+      document.getElementById('btn-next-page').disabled = appState.explorerPage >= totalPages;
+    }
+
+    function statusBadgeClass(status) {
+      if (status === 'COMPLETED') return 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300';
+      if (status === 'PENDING') return 'bg-amber-500/15 text-amber-600 dark:text-amber-300';
+      return 'bg-rose-500/15 text-rose-600 dark:text-rose-300';
+    }
+
+    // CRUD Modal & Actions
+    function openCrudModal(mode, recordId = null) {
+      if (!appState.roles[appState.role].canWrite) {
+        showToast('Akses Ditolak (ERROR 1142)', 'Role Manager bersifat read-only. Ganti ke Admin atau Operator untuk INSERT/UPDATE.', 'error');
+        return;
+      }
+      appState.crudMode = mode;
+      appState.crudEditingId = recordId;
+      const modal = document.getElementById('crud-modal');
+      const fieldsContainer = document.getElementById('crud-fields');
+      const table = appState.activeExplorerTable === 'transaction_logs' ? 'products' : appState.activeExplorerTable;
+
+      document.getElementById('crud-modal-title').innerText =
+        mode === 'create' ? `Tambah Data (${table})` : `Edit Data (${table} #${recordId})`;
+
+      if (table === 'products') {
+        const existing = mode === 'edit' ? appState.products.find((p) => p.id === recordId) : null;
+        fieldsContainer.innerHTML = `
+          <div>
+            <label class="block font-semibold mb-1">SKU</label>
+            <input name="sku" required value="${existing ? existing.sku : `KMP-NEW-${Math.floor(100 + Math.random() * 899)}`}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Nama Produk</label>
+            <input name="name" required value="${existing ? existing.name : ''}" placeholder="Contoh: Kabel USB-C Braided 2m" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-semibold mb-1">Harga (Rp)</label>
+              <input name="price" type="number" min="1000" required value="${existing ? existing.price : 75000}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+            </div>
+            <div>
+              <label class="block font-semibold mb-1">Stok</label>
+              <input name="stock" type="number" min="0" required value="${existing ? existing.stock : 50}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+            </div>
+          </div>`;
+      } else if (table === 'customers') {
+        const existing = mode === 'edit' ? appState.customers.find((c) => c.id === recordId) : null;
+        fieldsContainer.innerHTML = `
+          <div>
+            <label class="block font-semibold mb-1">Nama Lengkap</label>
+            <input name="name" required value="${existing ? existing.name : ''}" placeholder="Nama pelanggan" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Email</label>
+            <input name="email" type="email" required value="${existing ? existing.email : ''}" placeholder="nama@kampus.ac.id" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Tier</label>
+            <select name="tier" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+              <option value="REGULAR" ${existing && existing.tier === 'REGULAR' ? 'selected' : ''}>REGULAR</option>
+              <option value="SILVER" ${existing && existing.tier === 'SILVER' ? 'selected' : ''}>SILVER</option>
+              <option value="GOLD" ${existing && existing.tier === 'GOLD' ? 'selected' : ''}>GOLD</option>
+            </select>
+          </div>`;
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCrudModal() {
+      const modal = document.getElementById('crud-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function submitCrudForm(event) {
+      event.preventDefault();
+      const formData = new FormData(event.target);
+      const table = appState.activeExplorerTable === 'transaction_logs' ? 'products' : appState.activeExplorerTable;
+
+      if (table === 'products') {
+        const sku = formData.get('sku').trim();
+        const name = formData.get('name').trim();
+        const price = Number(formData.get('price'));
+        const stock = Number(formData.get('stock'));
+        if (appState.crudMode === 'create') {
+          const newId = Math.max(...appState.products.map((p) => p.id)) + 1;
+          appState.products.unshift({ id: newId, sku, name, category: 'Umum', price, stock });
+          appendAuditLog('INSERT', `products SKU=${sku} (${name})`);
+          showToast('Data Tersimpan', `Produk ${name} ditambahkan ke tabel products.`, 'success');
+        } else {
+          const target = appState.products.find((p) => p.id === appState.crudEditingId);
+          if (target) {
+            target.sku = sku;
+            target.name = name;
+            target.price = price;
+            target.stock = stock;
+            appendAuditLog('UPDATE', `products #${target.id} stock=${stock}`);
+            showToast('Data Diperbarui', `Produk #${target.id} berhasil diperbarui.`, 'success');
+          }
+        }
+      } else if (table === 'customers') {
+        const name = formData.get('name').trim();
+        const email = formData.get('email').trim();
+        const tier = formData.get('tier');
+        if (appState.crudMode === 'create') {
+          const newId = Math.max(...appState.customers.map((c) => c.id)) + 1;
+          appState.customers.unshift({
+            id: newId,
+            name,
+            email,
+            nik: '3322990101000099',
+            phone: '0812-0000-9999',
+            tier,
+          });
+          appendAuditLog('INSERT', `customers ${email} (AES_ENCRYPT applied)`);
+          showToast('Pelanggan Ditambahkan', `${name} tersimpan dengan enkripsi kolom sensitif.`, 'success');
+        } else {
+          const target = appState.customers.find((c) => c.id === appState.crudEditingId);
+          if (target) {
+            target.name = name;
+            target.email = email;
+            target.tier = tier;
+            appendAuditLog('UPDATE', `customers #${target.id} tier=${tier}`);
+            showToast('Pelanggan Diperbarui', `Data #${target.id} berhasil diperbarui.`, 'success');
+          }
+        }
+      }
+
+      closeCrudModal();
+      renderExplorerTable();
+      renderOverview();
+      populateCheckoutSelects();
+    }
+
+    function deleteRecord(table, id) {
+      if (table === 'transaction_logs' && !appState.roles[appState.role].canDeleteLogs) {
+        showToast(
+          'Akses Ditolak (ERROR 1142)',
+          `DELETE command denied to user '${appState.roles[appState.role].dbUser}' for table 'transaction_logs'.`,
+          'error'
+        );
+        appendAuditLog('DENIED', `DELETE attempt on transaction_logs #${id}`);
+        return;
+      }
+      if (!appState.roles[appState.role].canWrite) {
+        showToast('Akses Ditolak (ERROR 1142)', 'Role Manager tidak memiliki hak DELETE.', 'error');
+        return;
+      }
+
+      if (table === 'transaction_logs') {
+        appState.transactionLogsSample = appState.transactionLogsSample.filter((r) => r.id !== id);
+        appState.totalMillionRows = Math.max(0, appState.totalMillionRows - 1);
+      } else if (table === 'customers') {
+        appState.customers = appState.customers.filter((c) => c.id !== id);
+      } else if (table === 'products') {
+        appState.products = appState.products.filter((p) => p.id !== id);
+      } else if (table === 'orders') {
+        appState.orders = appState.orders.filter((o) => o.id !== id);
+      }
+
+      appendAuditLog('DELETE', `Deleted record #${id} from ${table}`);
+      showToast('Baris Dihapus', `Record #${id} pada ${table} telah dihapus.`, 'warning');
+      renderExplorerTable();
+      renderOverview();
+    }
+
+    // -----------------------------------------------------------------------
+    // Multi-Table Transaction Checkout Simulator (Tahap 3)
+    // -----------------------------------------------------------------------
+    function populateCheckoutSelects() {
+      const custSel = document.getElementById('checkout-customer');
+      const prodSel = document.getElementById('checkout-product');
+      if (!custSel || !prodSel) return;
+
+      custSel.innerHTML = appState.customers
+        .map((c) => `<option value="${c.id}">${c.name} (${c.tier})</option>`)
+        .join('');
+      prodSel.innerHTML = appState.products
+        .map((p) => `<option value="${p.id}">${p.name} — Stok: ${p.stock} (${formatRupiah(p.price)})</option>`)
+        .join('');
+      updateCheckoutPreview();
+    }
+
+    function updateCheckoutPreview() {
+      const prodId = Number(document.getElementById('checkout-product').value);
+      const qty = Math.max(1, Number(document.getElementById('checkout-qty').value) || 1);
+      const mode = document.getElementById('checkout-sim-mode').value;
+      const prod = appState.products.find((p) => p.id === prodId) || appState.products[0];
+      const total = prod ? prod.price * qty : 0;
+
+      document.getElementById('checkout-calc-box').innerHTML = `
+        <div class="flex justify-between"><span class="text-slate-500">Harga Satuan:</span><span class="font-mono font-semibold">${formatRupiah(prod.price)}</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Stok Tersedia:</span><span class="font-mono font-semibold">${prod.stock} unit</span></div>
+        <div class="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-1.5"><span class="font-bold">Total Transaksi:</span><span class="font-mono font-bold text-indigo-600 dark:text-indigo-400">${formatRupiah(total)}</span></div>
+        <div class="text-[11px] text-slate-500">Mode: <strong class="font-mono">${mode}</strong></div>
+      `;
+    }
+
+    function executeCheckoutTransaction() {
+      if (!appState.roles[appState.role].canWrite) {
+        showToast('Akses Ditolak', 'Role Manager tidak dapat menjalankan transaksi tulis.', 'error');
+        return;
+      }
+      const custId = Number(document.getElementById('checkout-customer').value);
+      const prodId = Number(document.getElementById('checkout-product').value);
+      const qty = Math.max(1, Number(document.getElementById('checkout-qty').value) || 1);
+      const mode = document.getElementById('checkout-sim-mode').value;
+
+      const cust = appState.customers.find((c) => c.id === custId);
+      const prod = appState.products.find((p) => p.id === prodId);
+      const total = prod.price * qty;
+      const stepsEl = document.getElementById('tx-steps-container');
+      const pill = document.getElementById('tx-status-pill');
+
+      const shouldFailOverstock = mode === 'FORCE_OVERSTOCK' || qty > prod.stock;
+      const shouldFailMidway = mode === 'FORCE_DEADLOCK_SIM';
+
+      if (shouldFailOverstock || shouldFailMidway) {
+        const reason = shouldFailOverstock
+          ? `CHECK constraint gagal: qty (${qty}) melebihi stok (${prod.stock}) pada products.id=${prod.id}`
+          : `Simulasi interupsi koneksi / lock timeout pada langkah INSERT transaction_logs`;
+
+        pill.className = 'px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-300';
+        pill.innerText = 'ROLLED BACK';
+
+        stepsEl.innerHTML = `
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-emerald-600 dark:text-emerald-400">
+            [Step 1] START TRANSACTION; &rarr; OK
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-emerald-600 dark:text-emerald-400">
+            [Step 2] SELECT stock FROM products WHERE id=${prod.id} FOR UPDATE; &rarr; stock=${prod.stock}
+          </div>
+          <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-300">
+            [Step 3] GAGAL: ${reason}
+          </div>
+          <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300">
+            [Step 4] ROLLBACK; &rarr; Stok tetap ${prod.stock}, tidak ada baris yatim di orders/logs.
+          </div>
+        `;
+        appendAuditLog('ROLLBACK', `Tx gagal (${mode}) untuk ${cust.name}, stok ${prod.sku} aman (${prod.stock})`);
+        showToast('Transaksi Di-Rollback', 'Perubahan dibatalkan secara atomik; stok & integritas data tetap konsisten.', 'warning');
+        return;
+      }
+
+      // Commit atomic changes
+      prod.stock -= qty;
+      appState.totalMillionRows += 1;
+      const nextLogId = appState.totalMillionRows;
+      const nextOrderId = Math.max(...appState.orders.map((o) => o.id)) + 1;
+      const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
+
+      appState.orders.unshift({
+        id: nextOrderId,
+        code: `ORD-202612-${nextOrderId}`,
+        customerId: cust.id,
+        total,
+        status: 'COMPLETED',
+        date: nowStr,
+      });
+
+      appState.transactionLogsSample.unshift({
+        id: nextLogId,
+        ref: `TXLOG-${String(nextLogId).padStart(7, '0')}`,
+        customerId: cust.id,
+        amount: total,
+        status: 'COMPLETED',
+        date: nowStr,
+      });
+
+      pill.className = 'px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300';
+      pill.innerText = 'COMMITTED';
+
+      stepsEl.innerHTML = `
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-emerald-600 dark:text-emerald-400">
+          [Step 1] START TRANSACTION; &rarr; OK
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-emerald-600 dark:text-emerald-400">
+          [Step 2] UPDATE products SET stock = ${prod.stock} WHERE id = ${prod.id}; &rarr; 1 row affected
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-emerald-600 dark:text-emerald-400">
+          [Step 3] INSERT INTO orders (order_code='ORD-202612-${nextOrderId}', total=${total}) &rarr; 1 row inserted
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-emerald-600 dark:text-emerald-400">
+          [Step 4] INSERT INTO transaction_logs (id=${formatNumber(nextLogId)}, amount=${total}) &rarr; COMMIT sukses!
+        </div>
+      `;
+
+      appendAuditLog('COMMIT', `Order ORD-202612-${nextOrderId} (${formatRupiah(total)}) oleh ${cust.name}`);
+      showToast('COMMIT Berhasil', `Transaksi ${formatRupiah(total)} tersimpan di orders & transaction_logs.`, 'success');
+      renderOverview();
+      renderExplorerTable();
+      populateCheckoutSelects();
+    }
+
+    function resetCheckoutTrace() {
+      document.getElementById('tx-status-pill').className = 'px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+      document.getElementById('tx-status-pill').innerText = 'IDLE';
+      document.getElementById('tx-steps-container').innerHTML = `
+        <div class="p-4 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-sans text-center">
+          Jejak transaksi direset. Pilih pelanggan, produk, dan jumlah lalu klik <strong>Jalankan Transaksi</strong>.
+        </div>`;
+    }
+
+    // -----------------------------------------------------------------------
+    // Reports & Aggregation Charts (Tahap 3)
+    // -----------------------------------------------------------------------
+    function refreshReportsChart() {
+      const period = document.getElementById('report-period')?.value || '2026-H2';
+      const isDark = document.documentElement.classList.contains('dark');
+      const gridColor = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)';
+      const textColor = isDark ? '#cbd5e1' : '#334155';
+
+      const labels =
+        period === '2026-FULL'
+          ? ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+          : ['Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+      const txVolume =
+        period === '2026-FULL'
+          ? [72000, 76500, 81000, 79200, 84500, 88000, 85400, 89100, 91200, 87600, 92400, 72000]
+          : [85400, 89100, 91200, 87600, 92400, 72000];
+
+      const top10Items = [
+        { rank: 1, name: 'NVMe SSD 512GB Gen4', cat: 'Elektronik', qty: 4820, rev: 3301700000 },
+        { rank: 2, name: 'Buku Basis Data Lanjut', cat: 'Akademik', qty: 4390, rev: 636550000 },
+        { rank: 3, name: 'Mechanical Keyboard 75%', cat: 'Aksesoris', qty: 3610, rev: 1877200000 },
+        { rank: 4, name: 'USB-C Hub 7-in-1', cat: 'Aksesoris', qty: 3190, rev: 749650000 },
+        { rank: 5, name: 'Tumbler Insulated 500ml', cat: 'Merchandise', qty: 2980, rev: 283100000 },
+        { rank: 6, name: 'Cooling Pad Laptop Dual Fan', cat: 'Aksesoris', qty: 2540, rev: 482600000 },
+        { rank: 7, name: 'Flashdisk 128GB USB 3.2', cat: 'Elektronik', qty: 2210, rev: 331500000 },
+        { rank: 8, name: 'Notebook Grid A5 Hardcover', cat: 'Akademik', qty: 1960, rev: 117600000 },
+        { rank: 9, name: 'Mouse Wireless Ergonomic', cat: 'Aksesoris', qty: 1780, rev: 356000000 },
+        { rank: 10, name: 'Totebag Kanvas KampusMart', cat: 'Merchandise', qty: 1620, rev: 113400000 },
+      ];
+
+      if (monthlyChartInstance) monthlyChartInstance.destroy();
+      monthlyChartInstance = new Chart(document.getElementById('monthlyChartCanvas'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Jumlah Log Transaksi',
+              data: txVolume,
+              backgroundColor: 'rgba(99, 102, 241, 0.75)',
+              borderRadius: 8,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: textColor } } },
+          scales: {
+            x: { ticks: { color: textColor }, grid: { display: false } },
+            y: { ticks: { color: textColor }, grid: { color: gridColor } },
+          },
+        },
+      });
+
+      if (topProductsChartInstance) topProductsChartInstance.destroy();
+      topProductsChartInstance = new Chart(document.getElementById('topProductsChartCanvas'), {
+        type: 'bar',
+        data: {
+          labels: top10Items.slice(0, 6).map((i) => i.name.split(' ').slice(0, 2).join(' ')),
+          datasets: [
+            {
+              label: 'Unit Terjual',
+              data: top10Items.slice(0, 6).map((i) => i.qty),
+              backgroundColor: 'rgba(6, 182, 212, 0.78)',
+              borderRadius: 8,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: textColor } } },
+          scales: {
+            x: { ticks: { color: textColor }, grid: { display: false } },
+            y: { ticks: { color: textColor }, grid: { color: gridColor } },
+          },
+        },
+      });
+
+      document.getElementById('top10-table-body').innerHTML = top10Items
+        .map(
+          (item) => `
+          <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+            <td class="py-2.5 px-4 font-bold text-indigo-500">#${item.rank}</td>
+            <td class="py-2.5 px-4 font-sans font-semibold">${item.name}</td>
+            <td class="py-2.5 px-4 font-sans text-slate-500">${item.cat}</td>
+            <td class="py-2.5 px-4 text-right">${formatNumber(item.qty)}</td>
+            <td class="py-2.5 px-4 text-right font-semibold text-emerald-600 dark:text-emerald-400">${formatRupiah(item.rev)}</td>
+          </tr>`
+        )
+        .join('');
+    }
+
+    // -----------------------------------------------------------------------
+    // JMeter Stress Test View (Tahap 4)
+    // -----------------------------------------------------------------------
+    function setJmeterProfile(profile) {
+      appState.jmeterProfile = profile;
+      renderJmeterView();
+    }
+
+    function renderJmeterView() {
+      const profile = appState.jmeterProfile;
+      const btnLoad = document.getElementById('btn-jm-load');
+      const btnStress = document.getElementById('btn-jm-stress');
+
+      btnLoad.className = `px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors ${
+        profile === 'LOAD'
+          ? 'bg-indigo-600 text-white border-indigo-600'
+          : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+      }`;
+      btnStress.className = `px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors ${
+        profile === 'STRESS'
+          ? 'bg-indigo-600 text-white border-indigo-600'
+          : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+      }`;
+
+      document.getElementById('jmeter-cli-cmd').innerText =
+        profile === 'LOAD'
+          ? 'jmeter -n -t rencana_load_test.jmx -l hasil_load.jtl -e -o dashboard_load'
+          : 'jmeter -n -t rencana_stress_10_200t.jmx -l hasil_stress.jtl -e -o dashboard_stress';
+
+      const dataset = appState.jmeterResults[profile];
+      document.getElementById('jmeter-table-body').innerHTML = dataset
+        .map(
+          (d) => `
+          <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+            <td class="py-3 px-4 font-bold text-indigo-600 dark:text-indigo-400">${d.threads}</td>
+            <td class="py-3 px-4 text-right">${d.tps.toFixed(1)}</td>
+            <td class="py-3 px-4 text-right">${d.avg}</td>
+            <td class="py-3 px-4 text-right font-semibold ${d.p95 > 2000 ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}">${d.p95}</td>
+            <td class="py-3 px-4 text-right">${d.p99}</td>
+            <td class="py-3 px-4 text-right ${d.err > 1.0 ? 'text-rose-500 font-bold' : ''}">${d.err.toFixed(2)}%</td>
+            <td class="py-3 px-4 text-right">${d.conn}</td>
+            <td class="py-3 px-4 text-right">${d.locks}</td>
+            <td class="py-3 px-4 font-sans">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                d.pass ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
+              }">${d.pass ? 'LULUS SLA' : 'JENUH / GAGAL'}</span>
+            </td>
+          </tr>`
+        )
+        .join('');
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const gridColor = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)';
+      const textColor = isDark ? '#cbd5e1' : '#334155';
+
+      if (jmeterChartInstance) jmeterChartInstance.destroy();
+      jmeterChartInstance = new Chart(document.getElementById('jmeterChartCanvas'), {
+        type: 'line',
+        data: {
+          labels: dataset.map((d) => `${d.threads} T`),
+          datasets: [
+            {
+              label: 'p95 Response Time (ms)',
+              data: dataset.map((d) => d.p95),
+              borderColor: '#6366f1',
+              backgroundColor: 'rgba(99, 102, 241, 0.15)',
+              fill: true,
+              tension: 0.3,
+            },
+            {
+              label: 'Avg Response Time (ms)',
+              data: dataset.map((d) => d.avg),
+              borderColor: '#06b6d4',
+              tension: 0.3,
+            },
+            {
+              label: 'Batas SLA p95 (2000 ms)',
+              data: dataset.map(() => 2000),
+              borderColor: '#ef4444',
+              borderDash: [6, 6],
+              pointRadius: 0,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: textColor } } },
+          scales: {
+            x: { ticks: { color: textColor }, grid: { display: false } },
+            y: { ticks: { color: textColor }, grid: { color: gridColor } },
+          },
+        },
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // Backup & PITR Recovery Simulation (Tahap 5)
+    // -----------------------------------------------------------------------
+    function simulateDisasterDelete() {
+      appState.pitrDisasterActive = true;
+      appState.totalMillionRows = 0;
+      document.getElementById('pitr-state-badge').className =
+        'px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-300';
+      document.getElementById('pitr-state-badge').innerText = 'DISASTER (0 ROWS)';
+      document.getElementById('pitr-row-count').innerText = '0';
+      document.getElementById('pitr-checksum').innerText = '0x00000000';
+      appendAuditLog('DISASTER', 'DELETE FROM transaction_logs tanpa WHERE dieksekusi!');
+      showToast('Simulasi Bencana Aktif', 'Seluruh baris transaction_logs terhapus (0 baris). Jalankan PITR untuk memulihkan.', 'error');
+      renderOverview();
+      renderExplorerTable();
+    }
+
+    function executePitrRecovery() {
+      appState.pitrDisasterActive = false;
+      appState.totalMillionRows = 1000000;
+      document.getElementById('pitr-state-badge').className =
+        'px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300';
+      document.getElementById('pitr-state-badge').innerText = 'RECOVERED (1,000,000)';
+      document.getElementById('pitr-row-count').innerText = '1,000,000';
+      document.getElementById('pitr-checksum').innerText = appState.pitrChecksum;
+      document.getElementById('pitr-rto-actual').innerText = '≤ 15m / 6m 24s (PASS)';
+      appendAuditLog('PITR_RESTORE', 'Full restore + mysqlbinlog selesai; CHECKSUM TABLE cocok (0x8F4A92C1)');
+      showToast('PITR & Checksum Berhasil', '1,000,000 baris pulih dengan CHECKSUM TABLE identik (0x8F4A92C1).', 'success');
+      renderOverview();
+      renderExplorerTable();
+    }
+
+    // -----------------------------------------------------------------------
+    // Security: SQL Injection Sandbox & RBAC Tests (Tahap 6)
+    // -----------------------------------------------------------------------
+    function setSqliMode(mode) {
+      appState.sqliMode = mode;
+      const btnVuln = document.getElementById('sqli-mode-vuln');
+      const btnSafe = document.getElementById('sqli-mode-safe');
+      btnVuln.className = `px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+        mode === 'VULN' ? 'bg-rose-600 text-white' : 'text-slate-600 dark:text-slate-300'
+      }`;
+      btnSafe.className = `px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+        mode === 'SAFE' ? 'bg-emerald-600 text-white' : 'text-slate-600 dark:text-slate-300'
+      }`;
+      runSqliTest();
+    }
+
+    function setSqliPayload(payload) {
+      document.getElementById('sqli-input').value = payload;
+      runSqliTest();
+    }
+
+    function runSqliTest() {
+      const rawInput = document.getElementById('sqli-input').value;
+      const queryBox = document.getElementById('sqli-query-box');
+      const resultBox = document.getElementById('sqli-result-box');
+      const looksLikeInjection = /('|--|union\s+select|or\s+1=1|;\s*drop)/i.test(rawInput);
+
+      if (appState.sqliMode === 'VULN') {
+        queryBox.innerText = `SELECT id, full_name, email FROM customers WHERE email = '${rawInput}';`;
+        if (looksLikeInjection) {
+          resultBox.className = 'rounded-xl p-3.5 text-xs border bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300';
+          resultBox.innerHTML = `
+            <div class="font-bold">SERANGAN BERHASIL (VULNERABLE)</div>
+            <p class="mt-1">Tautologi/komentar SQL mengubah logika klausa <code class="font-mono">WHERE</code> sehingga mengembalikan seluruh baris tabel <code class="font-mono">customers</code> (${appState.customers.length} baris bocor).</p>
+          `;
+        } else {
+          const match = appState.customers.find((c) => c.email.toLowerCase() === rawInput.trim().toLowerCase());
+          resultBox.className = 'rounded-xl p-3.5 text-xs border bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700';
+          resultBox.innerHTML = match
+            ? `<div>Ditemukan 1 baris: <strong>${match.name}</strong> (${match.email})</div>`
+            : `<div>0 baris ditemukan untuk email tersebut.</div>`;
+        }
+      } else {
+        queryBox.innerText = `PREPARE stmt FROM 'SELECT id, full_name, email FROM customers WHERE email = ?'; SET @p1 = '${rawInput}'; EXECUTE stmt USING @p1;`;
+        if (looksLikeInjection) {
+          resultBox.className = 'rounded-xl p-3.5 text-xs border bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300';
+          resultBox.innerHTML = `
+            <div class="font-bold">SERANGAN GAGAL / DIBLOKIR (PREPARED STATEMENT)</div>
+            <p class="mt-1">Input diperlakukan murni sebagai nilai literal parameter <code class="font-mono">?</code>, bukan perintah SQL. Mengembalikan <strong>0 baris</strong> dan tidak membocorkan data.</p>
+          `;
+        } else {
+          const match = appState.customers.find((c) => c.email.toLowerCase() === rawInput.trim().toLowerCase());
+          resultBox.className = 'rounded-xl p-3.5 text-xs border bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300';
+          resultBox.innerHTML = match
+            ? `<div>Parameter terikat aman: ditemukan <strong>${match.name}</strong> (${match.email}).</div>`
+            : `<div>Parameter terikat aman: 0 baris ditemukan.</div>`;
+        }
+      }
+    }
+
+    function testPermissionCheck(actionType) {
+      const cfg = appState.roles[appState.role];
+      if (actionType === 'DELETE_LOGS') {
+        if (cfg.canDeleteLogs) {
+          showToast('Akses Diizinkan', `${cfg.label} memiliki hak DELETE pada transaction_logs.`, 'success');
+        } else {
+          showToast('ERROR 1142 (42000)', `DELETE command denied to user '${cfg.dbUser}' for table 'transaction_logs'.`, 'error');
+          appendAuditLog('DENIED', `RBAC check failed: DELETE transaction_logs as ${appState.role}`);
+        }
+      } else if (actionType === 'DECRYPT_NIK') {
+        if (cfg.canDecryptPii) {
+          showToast('Akses Diizinkan', `${cfg.label} dapat mengakses AES_DECRYPT(nik_enc) dengan kunci ENV.`, 'success');
+        } else {
+          showToast('ERROR 1142 (42000)', `SELECT command denied on column 'nik_enc' to '${cfg.dbUser}'. Gunakan v_customer_safe.`, 'error');
+          appendAuditLog('DENIED', `RBAC check failed: SELECT nik_enc as ${appState.role}`);
+        }
+      }
+    }
+
+    function renderAuditLogs() {
+      const tbody = document.getElementById('audit-log-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = appState.auditLogs
+        .map(
+          (a) => `
+          <tr>
+            <td class="py-2 pr-2 text-slate-500">${a.time}</td>
+            <td class="py-2 px-2 font-semibold text-indigo-600 dark:text-indigo-400">${a.actor}</td>
+            <td class="py-2 px-2"><span class="px-1.5 py-0.5 rounded text-[10px] ${
+              a.action.includes('DENIED') || a.action.includes('DISASTER')
+                ? 'bg-rose-500/15 text-rose-500'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+            }">${a.action}</span></td>
+            <td class="py-2 pl-2 text-slate-600 dark:text-slate-300">${a.detail}</td>
+          </tr>`
+        )
+        .join('');
+    }
+
+    // -----------------------------------------------------------------------
+    // Initialization on DOM Load
+    // -----------------------------------------------------------------------
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      switchTab('overview');
+      renderOverview();
+      selectExplorerTable('transaction_logs');
+      populateCheckoutSelects();
+      renderAuditLogs();
+      runSqliTest();
+    });
+  </script>
+</body>
+</html>
